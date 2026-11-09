@@ -120,8 +120,8 @@ export class GpuViewportManager {
                 const format = navigator.gpu.getPreferredCanvasFormat();
 
                 const sampler = device.createSampler({
-                    magFilter: "linear",
-                    minFilter: "linear",
+                    magFilter: "nearest",
+                    minFilter: "nearest",
                 });
                 const pipelines = createWebGpuPipelines(
                     device,
