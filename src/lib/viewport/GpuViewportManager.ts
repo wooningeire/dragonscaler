@@ -9,7 +9,7 @@ import {
     buildCharacterLineVertices,
     buildGridLineVertices,
 } from "./webgpu/lineGeometry";
-import { WebGpuLineRenderer } from "./webgpu/lineRenderer";
+import { WebGpuLineRenderer as GpuLineRenderer } from "./webgpu/GpuLineRenderer";
 import {
     characterLabelTextSpec,
     gridlineTextSpec,
@@ -19,7 +19,7 @@ import {
     createWebGpuPipelines,
 } from "./webgpu/pipelines";
 import { GpuQuadPipelineManager } from "./webgpu/GpuQuadPipelineManager";
-import { WebGpuTextureResources } from "./webgpu/textureResources";
+import { WebGpuTextureResources as GpuTextureResources } from "./webgpu/GpuTextureResources";
 import type { LineVertexRange } from "./webgpu/types";
 
 export {
@@ -48,9 +48,9 @@ export class GpuViewportManager {
     private readonly gridQuadRenderer: GpuQuadPipelineManager;
     private readonly outlineQuadRenderer: GpuQuadPipelineManager;
     private readonly dropShadowQuadRenderer: GpuQuadPipelineManager;
-    private readonly gridLineRenderer: WebGpuLineRenderer;
-    private readonly lineRenderer: WebGpuLineRenderer;
-    private readonly textureResources: WebGpuTextureResources;
+    private readonly gridLineRenderer: GpuLineRenderer;
+    private readonly lineRenderer: GpuLineRenderer;
+    private readonly textureResources: GpuTextureResources;
     private configuredWidthPx = 0;
     private configuredHeightPx = 0;
     private destroyed = false;
@@ -76,9 +76,9 @@ export class GpuViewportManager {
         gridQuadRenderer: GpuQuadPipelineManager,
         outlineQuadRenderer: GpuQuadPipelineManager,
         dropShadowQuadRenderer: GpuQuadPipelineManager,
-        gridLineRenderer: WebGpuLineRenderer,
-        lineRenderer: WebGpuLineRenderer,
-        textureResources: WebGpuTextureResources,
+        gridLineRenderer: GpuLineRenderer,
+        lineRenderer: GpuLineRenderer,
+        textureResources: GpuTextureResources,
     }) {
         this.canvas = canvas;
         this.device = device;
@@ -140,15 +140,15 @@ export class GpuViewportManager {
                     device,
                     pipelines.dropShadowQuadPipeline,
                 );
-                const gridLineRenderer = new WebGpuLineRenderer(
+                const gridLineRenderer = new GpuLineRenderer(
                     device,
                     pipelines.gridLinePipeline,
                 );
-                const lineRenderer = new WebGpuLineRenderer(
+                const lineRenderer = new GpuLineRenderer(
                     device,
                     pipelines.linePipeline,
                 );
-                const textureResources = new WebGpuTextureResources(
+                const textureResources = new GpuTextureResources(
                     device,
                     pipelines.quadPipeline,
                     sampler,

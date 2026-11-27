@@ -13,7 +13,7 @@ import {
     characterImageEffectRectPx,
     characterImageEffectUvTransform,
 } from "./imageShadow";
-import type { WebGpuLineRenderer } from "./lineRenderer";
+import type { WebGpuLineRenderer } from "./GpuLineRenderer";
 import { characterLabelRectPx } from "./nameplateLayout";
 import type { GpuQuadPipelineManager } from "./GpuQuadPipelineManager";
 import type {
