@@ -20,9 +20,8 @@ GpuViewportManager.mount({
 })
     .then(result => manager = result);
 
-
 $effect(() => {
-    manager?.render(frame);
+    manager?.draw(frame);
 });
 </script>
 

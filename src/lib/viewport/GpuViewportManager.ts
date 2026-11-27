@@ -17,7 +17,6 @@ import {
 } from "./webgpu/nameplateLayout";
 import {
     createWebGpuPipelines,
-    type WebGpuPipelines,
 } from "./webgpu/pipelines";
 import { GpuQuadPipelineManager } from "./webgpu/GpuQuadPipelineManager";
 import { WebGpuTextureResources } from "./webgpu/textureResources";
@@ -52,8 +51,6 @@ export class GpuViewportManager {
     private readonly gridLineRenderer: WebGpuLineRenderer;
     private readonly lineRenderer: WebGpuLineRenderer;
     private readonly textureResources: WebGpuTextureResources;
-    private latestFrame: CharacterRenderFrame | null = null;
-    private renderLoopRunning = false;
     private configuredWidthPx = 0;
     private configuredHeightPx = 0;
     private destroyed = false;
@@ -175,7 +172,6 @@ export class GpuViewportManager {
                 });
 
                 resolve(renderer);
-
             });
 
             onDestroy(() => {
@@ -184,16 +180,8 @@ export class GpuViewportManager {
         });
     }
 
-    render(frame: CharacterRenderFrame) {
-        if (this.destroyed) return;
-
-        this.latestFrame = frame;
-        this.queueLatestFrame();
-    }
-
     destroy() {
         this.destroyed = true;
-        this.latestFrame = null;
         this.gridLineRenderer?.destroy();
         this.lineRenderer?.destroy();
         this.quadRenderer?.destroy();
@@ -201,41 +189,37 @@ export class GpuViewportManager {
         this.outlineQuadRenderer?.destroy();
         this.dropShadowQuadRenderer?.destroy();
         this.textureResources?.destroy();
-        this.unconfigureContext();
+        this.context?.unconfigure?.();
         this.device?.destroy();
         this.configuredWidthPx = 0;
         this.configuredHeightPx = 0;
     }
 
-    private queueLatestFrame() {
-        if (this.renderLoopRunning) return;
-        if (this.latestFrame === null) return;
-
-        this.renderLoopRunning = true;
-        void this.drawQueuedFrames();
-    }
-
-    private async drawQueuedFrames() {
-        while (!this.destroyed && this.latestFrame !== null) {
-            const frame = this.latestFrame;
-            this.latestFrame = null;
-
-            try {
-                await this.draw(frame);
-            } catch (error) {
-                if (!this.destroyed) throw error;
-            }
-        }
-
-        this.renderLoopRunning = false;
-    }
-
-    private async draw(frame: CharacterRenderFrame) {
+    async draw(frame: CharacterRenderFrame) {
         if (this.destroyed) return;
 
         if (frame.widthPx <= 0 || frame.heightPx <= 0) return;
 
-        this.configure(frame.widthPx, frame.heightPx);
+
+        const canvasWidthPx = Math.max(1, Math.round(frame.widthPx * devicePixelRatio));
+        const canvasHeightPx = Math.max(1, Math.round(frame.heightPx * devicePixelRatio));
+
+        if (
+            this.configuredWidthPx !== canvasWidthPx
+            || this.configuredHeightPx !== canvasHeightPx
+        ) {
+            this.canvas.width = canvasWidthPx;
+            this.canvas.height = canvasHeightPx;
+            this.configuredWidthPx = canvasWidthPx;
+            this.configuredHeightPx = canvasHeightPx;
+
+            this.context.configure({
+                device: this.device,
+                format: this.format,
+                alphaMode: "premultiplied",
+            });
+        }
+
 
         const textureResources = this.textureResources;
         const quadRenderer = this.quadRenderer;
@@ -262,8 +246,6 @@ export class GpuViewportManager {
                 ));
             }),
         );
-
-        if (this.destroyed) return;
 
         const gridLineVertices = buildGridLineVertices(frame);
         const characterLineVertices = buildCharacterLineVertices(frame);
@@ -293,15 +275,8 @@ export class GpuViewportManager {
                 },
             ],
         });
-        let quadIndex = 0;
-        let outlineQuadIndex = 0;
-        let dropShadowQuadIndex = 0;
 
-        ({
-            quadIndex,
-            outlineQuadIndex,
-            dropShadowQuadIndex,
-        } = drawFrameContent({
+        drawFrameContent({
             pass,
             frame,
             characterTextures,
@@ -316,46 +291,12 @@ export class GpuViewportManager {
             gridLineRange,
             characterLineRange,
             pixelRatio: devicePixelRatio,
-            quadIndex,
-            outlineQuadIndex,
-            dropShadowQuadIndex,
-        }));
+            quadIndex: 0,
+            outlineQuadIndex: 0,
+            dropShadowQuadIndex: 0,
+        });
 
         pass.end();
         this.device.queue.submit([encoder.finish()]);
-    }
-
-    private configure(widthPx: number, heightPx: number) {
-        const canvasWidthPx = Math.max(1, Math.round(widthPx * devicePixelRatio));
-        const canvasHeightPx = Math.max(1, Math.round(heightPx * devicePixelRatio));
-
-        if (
-            this.configuredWidthPx === canvasWidthPx
-            && this.configuredHeightPx === canvasHeightPx
-        ) {
-            return;
-        }
-
-        this.canvas.width = canvasWidthPx;
-        this.canvas.height = canvasHeightPx;
-        this.configuredWidthPx = canvasWidthPx;
-        this.configuredHeightPx = canvasHeightPx;
-
-        this.context.configure({
-            device: this.device,
-            format: this.format,
-            alphaMode: "premultiplied",
-        });
-    }
-
-    private unconfigureContext() {
-        const context = this.context as (
-            GPUCanvasContext
-            & {
-                unconfigure?: () => void,
-            }
-        ) | null;
-
-        context?.unconfigure?.();
     }
 }
