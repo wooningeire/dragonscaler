@@ -1,60 +1,12 @@
 <script lang="ts">
 import { store } from "#lib/types/Store.svelte";
 import Button from "#lib/components/Button.svelte";
-import { ClientResponseError, type RecordAuthResponse } from "pocketbase";
+import { type RecordAuthResponse } from "pocketbase";
 import { Collections } from "#lib/types/PocketBaseTypes.ts";
 
 
 let err = $state<string | null>(null);
 let signinPromise = $state<Promise<RecordAuthResponse> | null>(null);
-
-const DISCORD_LOGIN_TIMEOUT_MESSAGE = "The sign-in server did not respond. Try again in a moment.";
-class DiscordLoginTimeoutError extends Error {
-    constructor() {
-        super(DISCORD_LOGIN_TIMEOUT_MESSAGE);
-        this.name = "DiscordLoginTimeoutError";
-    }
-}
-
-const DISCORD_LOGIN_EXCHANGE_TIMEOUT_MS = 15_000;
-const fetchDiscordOAuthExchange: typeof fetch = async (
-    input,
-    init,
-) => {
-    const abortController = new AbortController();
-    let timedOut = false;
-    const abortFromRequest = () => abortController.abort(init?.signal?.reason);
-    const timeoutId = setTimeout(
-        () => {
-            timedOut = true;
-            abortController.abort();
-        },
-        DISCORD_LOGIN_EXCHANGE_TIMEOUT_MS,
-    );
-
-    if (init?.signal?.aborted) {
-        abortFromRequest();
-    } else {
-        init?.signal?.addEventListener("abort", abortFromRequest, {once: true});
-    }
-
-    try {
-        return await fetch(
-            input,
-            {
-                ...init,
-                signal: abortController.signal,
-            },
-        );
-    } catch (error) {
-        if (timedOut) throw new DiscordLoginTimeoutError();
-
-        throw error;
-    } finally {
-        clearTimeout(timeoutId);
-        init?.signal?.removeEventListener("abort", abortFromRequest);
-    }
-};
 
 const promptSignin = () => {
     if (signinPromise !== null) return;
@@ -68,7 +20,6 @@ const promptSignin = () => {
                 provider: "discord",
                 scopes: ["identify"],
                 requestKey: null,
-                fetch: fetchDiscordOAuthExchange,
             });
 
         store.databaseStore.userRecord = authResult.record;
@@ -96,19 +47,7 @@ const promptSignin = () => {
         return authResult;
     })()
         .catch((error: Error) => {
-            if (
-                error instanceof DiscordLoginTimeoutError
-                || (
-                    error instanceof ClientResponseError
-                    && error.originalError instanceof DiscordLoginTimeoutError
-                )
-            ) {
-                err = DISCORD_LOGIN_TIMEOUT_MESSAGE;
-            }
-
-            else {
-                err = `signin failed :( - ${error.message}`;
-            }
+            err = `signin failed :( - ${error.message}`;
         })
         .finally(() => {
             signinPromise = null;
