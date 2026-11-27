@@ -22,53 +22,19 @@ import type {
 } from "./types";
 import { withOpacity } from "./utils";
 
-export type CharacterImageQuadDrawState = {
-    quadIndex: number,
-    outlineQuadIndex: number,
-    dropShadowQuadIndex: number,
-};
-
-type GridlineLabelDrawOptions = {
-    pass: GPURenderPassEncoder,
-    frame: CharacterRenderFrame,
-    gridLabelTextures: TextureResource[],
-    gridQuadRenderer: GpuQuadPipelineManager,
-    quadIndex: number,
-};
-
-type CharacterLabelDrawOptions = {
-    pass: GPURenderPassEncoder,
-    frame: CharacterRenderFrame,
-    characterLabelTextures: (TextureResource | null)[],
-    quadRenderer: GpuQuadPipelineManager,
-    pixelRatio: number,
-    quadIndex: number,
-};
-
-type FrameContentDrawOptions = {
-    pass: GPURenderPassEncoder,
-    frame: CharacterRenderFrame,
-    characterTextures: TextureResource[],
-    gridLabelTextures: TextureResource[],
-    characterLabelTextures: (TextureResource | null)[],
-    quadRenderer: GpuQuadPipelineManager,
-    gridQuadRenderer: GpuQuadPipelineManager,
-    outlineQuadRenderer: GpuQuadPipelineManager,
-    dropShadowQuadRenderer: GpuQuadPipelineManager,
-    gridLineRenderer: WebGpuLineRenderer,
-    lineRenderer: WebGpuLineRenderer,
-    gridLineRange: LineVertexRange,
-    characterLineRange: LineVertexRange,
-    pixelRatio: number,
-} & CharacterImageQuadDrawState;
-
 const drawGridlineLabels = ({
     pass,
     frame,
     gridLabelTextures,
     gridQuadRenderer,
     quadIndex,
-}: GridlineLabelDrawOptions) => {
+}: {
+    pass: GPURenderPassEncoder,
+    frame: CharacterRenderFrame,
+    gridLabelTextures: TextureResource[],
+    gridQuadRenderer: GpuQuadPipelineManager,
+    quadIndex: number,
+}) => {
     let gridLabelIndex = 0;
 
     for (const gridline of frame.gridlines) {
@@ -101,7 +67,14 @@ const drawCharacterLabels = ({
     quadRenderer,
     pixelRatio,
     quadIndex,
-}: CharacterLabelDrawOptions) => {
+}: {
+    pass: GPURenderPassEncoder,
+    frame: CharacterRenderFrame,
+    characterLabelTextures: (TextureResource | null)[],
+    quadRenderer: GpuQuadPipelineManager,
+    pixelRatio: number,
+    quadIndex: number,
+}) => {
     for (let index = 0; index < frame.items.length; index++) {
         const item = frame.items[index];
         if (item.labelOpacity < 0.02) continue;
@@ -144,7 +117,29 @@ export const drawFrameContent = ({
     quadIndex,
     outlineQuadIndex,
     dropShadowQuadIndex,
-}: FrameContentDrawOptions): CharacterImageQuadDrawState => {
+}: {
+    pass: GPURenderPassEncoder,
+    frame: CharacterRenderFrame,
+    characterTextures: TextureResource[],
+    gridLabelTextures: TextureResource[],
+    characterLabelTextures: (TextureResource | null)[],
+    quadRenderer: GpuQuadPipelineManager,
+    gridQuadRenderer: GpuQuadPipelineManager,
+    outlineQuadRenderer: GpuQuadPipelineManager,
+    dropShadowQuadRenderer: GpuQuadPipelineManager,
+    gridLineRenderer: WebGpuLineRenderer,
+    lineRenderer: WebGpuLineRenderer,
+    gridLineRange: LineVertexRange,
+    characterLineRange: LineVertexRange,
+    pixelRatio: number,
+    quadIndex: number,
+    outlineQuadIndex: number,
+    dropShadowQuadIndex: number,
+}): {
+    quadIndex: number,
+    outlineQuadIndex: number,
+    dropShadowQuadIndex: number,
+} => {
     const drawGridlines = () => {
         gridLineRenderer.drawRange(
             pass,
@@ -220,7 +215,14 @@ export const drawCharacterImageQuads = ({
     quadRenderer: GpuQuadPipelineManager,
     outlineQuadRenderer: GpuQuadPipelineManager,
     dropShadowQuadRenderer: GpuQuadPipelineManager,
-} & CharacterImageQuadDrawState): CharacterImageQuadDrawState => {
+    quadIndex: number,
+    outlineQuadIndex: number,
+    dropShadowQuadIndex: number,
+}): {
+    quadIndex: number,
+    outlineQuadIndex: number,
+    dropShadowQuadIndex: number,
+} => {
     for (let index = 0; index < frame.items.length; index++) {
         const item = frame.items[index];
 

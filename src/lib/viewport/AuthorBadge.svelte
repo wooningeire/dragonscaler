@@ -8,32 +8,32 @@ let {
 } = $props();
 </script>
 
-<div class="author-badge">
+<author-badge>
     {#if avatarUrl !== null}
         <img src={avatarUrl} alt="{name} avatar" />
     {:else}
-        <div class="avatar-placeholder" aria-hidden="true"></div>
+        <avatar-placeholder aria-hidden="true"></avatar-placeholder>
     {/if}
     
     <span>{name}</span>
-</div>
+</author-badge>
 
 <style lang="scss">
 $avatar-size: 1.5rem;
 
-.author-badge {
+author-badge {
     display: flex;
     align-items: center;
     gap: 0.25rem;
 
     img,
-    .avatar-placeholder {
+    avatar-placeholder {
         width: $avatar-size;
         height: $avatar-size;
         border-radius: 50%;
     }
 
-    .avatar-placeholder {
+    avatar-placeholder {
         background: oklch(0.85 0.02 185);
     }
 }

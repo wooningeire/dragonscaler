@@ -1,9 +1,7 @@
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
 import type { CharacterRenderFrame } from "./characterRenderModel";
 import {
     GpuViewportManager,
-    type WebGpuRendererStatus,
 } from "./GpuViewportManager";
 
 let {
