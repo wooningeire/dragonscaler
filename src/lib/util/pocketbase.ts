@@ -1,4 +1,4 @@
-import { PUBLIC__POCKETBASE_URL } from "$env/static/public";
+import { PUBLIC__POCKETBASE_URL } from "$app/env/public";
 
 
 export type PocketBaseFileUrlInput = {

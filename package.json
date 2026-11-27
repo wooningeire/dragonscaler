@@ -3,6 +3,10 @@
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
@@ -12,18 +16,19 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"dependencies": {
-		"@vaie/hui": "^0.2.1",
-		"pocketbase": "^0.27.0"
+		"@vaie/hui": "^0.3.0",
+		"pocketbase": "^0.29.0"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.60.0",
-		"@sveltejs/vite-plugin-svelte": "^7.3.1",
-		"@sveltejs/adapter-node": "^5.5.4",
-		"@sveltejs/kit": "^2.64.0",
-		"sass": "^1.100.0",
-		"svelte": "^5.56.3",
-		"svelte-check": "^4.6.0",
+		"@playwright/test": "^1.65.1",
+		"@sveltejs/adapter-node": "^6.0.6",
+		"@sveltejs/kit": "^3.4.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.2",
+		"@webgpu/types": "^0.1.74",
+		"sass": "^1.108.2",
+		"svelte": "^5.59.2",
+		"svelte-check": "^4.7.8",
 		"typescript": "^6.0.3",
-		"vite": "^8.0.16"
+		"vite": "^8.4.0"
 	}
 }

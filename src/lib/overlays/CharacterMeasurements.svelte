@@ -1,21 +1,21 @@
 <script lang="ts">
-import Button from "$lib/components/Button.svelte";
-import RadioGroup from "$lib/components/RadioGroup.svelte";
-import TextEntry from "$lib/components/TextEntry.svelte";
-import type { Baseline } from "$lib/types/Baseline.svelte";
-import type { Character } from "$lib/types/Character.svelte";
-import { store } from "$lib/types/Store.svelte";
+import Button from "#lib/components/Button.svelte";
+import RadioGroup from "#lib/components/RadioGroup.svelte";
+import TextEntry from "#lib/components/TextEntry.svelte";
+import type { Baseline } from "#lib/types/Baseline.svelte";
+import type { Character } from "#lib/types/Character.svelte";
+import { store } from "#lib/types/Store.svelte";
 import {
     baselineEditModes,
     isBaselineEditMode,
-} from "$lib/util/baselineGeometry";
+} from "#lib/util/baselineGeometry";
 import {
     formatMeasurementValue,
     isMeasurementUnit,
     measurementUnits,
     measurementUnitToMeters,
-} from "$lib/util/measurementUnits";
-import { formatPixelMeasurementValue } from "$lib/util/referenceSizing";
+} from "#lib/util/measurementUnits";
+import { formatPixelMeasurementValue } from "#lib/util/referenceSizing";
 
 let {
     character,

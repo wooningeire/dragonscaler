@@ -4,7 +4,7 @@ import "./index.scss";
 import Overlays from "../lib/overlays/Overlays.svelte";
 import CharacterViewport from "../lib/viewport/CharacterViewport.svelte";
 import { onMount } from "svelte";
-import { store } from "$lib/types/Store.svelte";
+import { store } from "#lib/types/Store.svelte";
 
 onMount(() => {
     store.databaseStore.loadUserRecord();
