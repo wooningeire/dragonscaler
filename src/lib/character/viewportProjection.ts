@@ -1,4 +1,4 @@
-import { computeShoulderAltitudeMeters } from "./shoulderAltitude";
+import { computeShoulderAltitudeMeters } from "./measurement/shoulderAltitude";
 
 
 type CharacterProjectionInput = {

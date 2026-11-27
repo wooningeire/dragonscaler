@@ -1,8 +1,8 @@
 <script lang="ts">
-import { store } from "#lib/types/Store.svelte";
+import { store } from "#lib/Store.svelte";
 import Button from "#lib/components/Button.svelte";
 import { type RecordAuthResponse } from "pocketbase";
-import { Collections } from "#lib/types/PocketBaseTypes.ts";
+import { Collections } from "#lib/pb/PocketBaseTypes";
 
 
 let err = $state<string | null>(null);
@@ -24,6 +24,7 @@ const promptSignin = () => {
 
         store.databaseStore.userRecord = authResult.record;
 
+        // update the user's avatar since it might've changed since last login
         const avatarUrl = authResult.meta!.avatarUrl;
         fetch(avatarUrl)
             .then(async response => {

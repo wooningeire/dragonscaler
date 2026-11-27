@@ -1,5 +1,5 @@
 <script lang="ts">
-import { store } from "#lib/types/Store.svelte";
+import { store } from "#lib/Store.svelte";
 import Button from "#lib/components/Button.svelte";
 import Slider from "#lib/components/Slider.svelte";
 import BottomDock from "./BottomDock.svelte";

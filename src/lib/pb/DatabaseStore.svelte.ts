@@ -1,9 +1,7 @@
 import PocketBase, {
-    ClientResponseError,
     type AuthRecord,
-    type RecordAuthResponse,
 } from "pocketbase";
-import { Character } from "./Character.svelte";
+import { Character } from "#lib/character/Character.svelte";
 import {
     Collections,
     LEGACY_BASELINES_COLLECTION,
@@ -18,15 +16,15 @@ import {
 import {
     CharacterImage,
     type Dimensions,
-} from "./CharacterImage.svelte";
-import { Baseline } from "./Baseline.svelte";
+} from "#lib/character/CharacterImage.svelte";
+import {Baseline} from "#lib/character/measurement/Baseline.svelte";
 import {
     CHARACTER_IMAGE_THUMB_SIZE,
     getPocketbaseFileUrl,
     pocketbaseUrl,
-} from "#lib/util/pocketbase";
-import type { IdentitySummary } from "./Identity";
-import { normalizeShoulderY } from "#lib/util/shoulderAltitude";
+} from "./pocketbase";
+import type { IdentitySummary } from "../character/Identity";
+import { normalizeShoulderY } from "#lib/character/measurement/shoulderAltitude";
 
 
 type PocketBaseWritePayload = Record<string, unknown>;

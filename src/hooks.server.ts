@@ -1,7 +1,7 @@
 import type { Handle } from "@sveltejs/kit";
 import PocketBase from "pocketbase";
-import { pocketbaseUrl } from "#lib/util/pocketbase";
-import { Collections } from "#lib/types/PocketBaseTypes";
+import { pocketbaseUrl } from "#lib/pb/pocketbase";
+import { Collections } from "#lib/pb/PocketBaseTypes";
 
 
 export const handle: Handle = async ({ event, resolve }) => {

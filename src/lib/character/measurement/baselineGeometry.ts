@@ -1,4 +1,4 @@
-import type { Point } from "#lib/types/Point";
+import type { Point } from "#lib/character/measurement/Point";
 
 const BSPLINE_SAMPLES_PER_SEGMENT = 8;
 const MIN_CURVE_POINT_DISTANCE = 0.002;

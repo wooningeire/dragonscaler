@@ -1,6 +1,6 @@
 import { Character } from "./Character.svelte";
 import type { IdentitySummary } from "./Identity";
-import { characterViewportWidthForProjection } from "#lib/util/viewportProjection";
+import { characterViewportWidthForProjection } from "./viewportProjection";
 
 type CharacterSpacingInput = Pick<
     Character,

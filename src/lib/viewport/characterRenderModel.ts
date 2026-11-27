@@ -1,12 +1,12 @@
-import type { Character } from "#lib/types/Character.svelte";
-import type { CharacterImage } from "#lib/types/CharacterImage.svelte";
-import type { IdentitySummary } from "#lib/types/Identity";
-import type { Point } from "#lib/types/Point";
+import type { Character } from "#lib/character/Character.svelte";
+import type { CharacterImage } from "#lib/character/CharacterImage.svelte";
+import type { IdentitySummary } from "#lib/character/Identity";
+import type { Point } from "#lib/character/measurement/Point";
 import {
     characterProjectionMetrics,
     projectViewportYMeters,
     unprojectViewportYMeters,
-} from "#lib/util/viewportProjection";
+} from "#lib/character/viewportProjection";
 
 
 export type RectPx = {

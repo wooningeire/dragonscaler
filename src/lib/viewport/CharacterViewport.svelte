@@ -8,21 +8,21 @@ import { Tween } from "svelte/motion";
 import {
     centeredCameraPositionForCharacter,
     store,
-} from "#lib/types/Store.svelte";
+} from "#lib/Store.svelte";
 import {
     CAMERA_EASE_DURATION_MS,
     CAMERA_EASE_OPTIONS,
     cameraScaleFromTweenValue,
     cameraScaleToTweenValue,
-} from "#lib/types/Camera2d.svelte";
-import type { Character } from "#lib/types/Character.svelte";
+} from "#lib/viewport/Camera2d.svelte";
+import type { Character } from "#lib/character/Character.svelte";
 import CharacterCanvas from "./CharacterCanvas.svelte";
 import { buildCharacterRenderFrame } from "./characterRenderModel";
 import {
     characterProjectionMetrics,
     projectViewportYMeters,
     unprojectViewportYMeters,
-} from "#lib/util/viewportProjection";
+} from "#lib/character/viewportProjection";
 
 type FocusedCharacterGeometry = {
     character: Character,

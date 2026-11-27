@@ -1,6 +1,6 @@
-import type { Point } from "./Point";
-import type { MeasurementUnit } from "#lib/util/measurementUnits";
-import type { ReferenceSizingMethod } from "#lib/util/referenceSizing";
+import type { Point } from "#lib/character/measurement/Point";
+import type { MeasurementUnit } from "#lib/character/measurement/measurementUnits";
+import type { ReferenceSizingMethod } from "#lib/character/measurement/referenceSizing";
 
 export enum Collections {
     Accounts = "users",

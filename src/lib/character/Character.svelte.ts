@@ -3,12 +3,12 @@ import type {
     Dimensions,
 } from "./CharacterImage.svelte";
 import type { IdentitySummary } from "./Identity";
-import type { Point } from "./Point";
-import { Baseline } from "./Baseline.svelte";
+import type { Point } from "./measurement/Point";
+import { Baseline } from "./measurement/Baseline.svelte";
 import {
     pixelMeasurementImageLength as computePixelMeasurementImageLength,
-} from "#lib/util/referenceSizing";
-import { normalizeShoulderY } from "#lib/util/shoulderAltitude";
+} from "./measurement/referenceSizing";
+import { normalizeShoulderY } from "./measurement/shoulderAltitude";
 
 export class Character {
     id: string | null = $state(null);

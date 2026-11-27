@@ -2,19 +2,19 @@
 import Button from "#lib/components/Button.svelte";
 import RadioGroup from "#lib/components/RadioGroup.svelte";
 import TextEntry from "#lib/components/TextEntry.svelte";
-import type { Baseline } from "#lib/types/Baseline.svelte";
-import type { Character } from "#lib/types/Character.svelte";
+import type { Baseline } from "#lib/character/measurement/Baseline.svelte";
+import type { Character } from "#lib/character/Character.svelte";
 import {
     formatMeasurementValue,
     isMeasurementUnit,
     measurementUnits,
     measurementUnitToMeters,
-} from "#lib/util/measurementUnits";
+} from "#lib/character/measurement/measurementUnits";
 import {
     formatPixelMeasurementValue,
     isReferenceSizingMethod,
     referenceSizingMethods,
-} from "#lib/util/referenceSizing";
+} from "#lib/character/measurement/referenceSizing";
 
 let {
     character,

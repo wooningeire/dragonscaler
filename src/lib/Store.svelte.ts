@@ -1,11 +1,11 @@
-import { CharacterManager } from "./CharacterManager.svelte";
-import { DatabaseStore } from "./DatabaseStore.svelte";
-import { Camera2d } from "./Camera2d.svelte";
-import type { Character } from "./Character.svelte";
+import { CharacterManager } from "./character/CharacterManager.svelte";
+import { DatabaseStore } from "./pb/DatabaseStore.svelte";
+import { Camera2d } from "./viewport/Camera2d.svelte"
+import type { Character } from "./character/Character.svelte";
 import {
     characterProjectionMetrics,
     unprojectViewportYMeters,
-} from "#lib/util/viewportProjection";
+} from "./character/viewportProjection";
 
 
 const FOCUS_PADDING_FAC = 1.5;
