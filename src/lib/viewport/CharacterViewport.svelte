@@ -30,8 +30,6 @@ type FocusedCharacterGeometry = {
     shoulderY: number | null,
 };
 
-const MIDDLE_BUTTON_MASK = 4;
-
 let viewport: HTMLDivElement;
 let viewportWidth = $state(0);
 let viewportHeight = $state(0);

@@ -3,13 +3,11 @@ import { store } from "#lib/types/Store.svelte";
 import Button from "#lib/components/Button.svelte";
 import Slider from "#lib/components/Slider.svelte";
 import BottomDock from "./BottomDock.svelte";
+import DiscordSignin from "./DiscordSignin.svelte";
 
 const currentAccountName = $derived(store.databaseStore.currentAccountName());
 const currentAccountAvatarUrl = $derived(store.databaseStore.currentAccountAvatarUrl());
 
-const promptDiscordLogin = () => {
-    void store.databaseStore.promptDiscordLogin().catch(error => console.error(error));
-};
 </script>
 
 <overlays-panel>
@@ -31,30 +29,7 @@ const promptDiscordLogin = () => {
                     {/if}
                 </Button>
             {:else}
-                <div class="discord-login">
-                    <p
-                        id="discord-login-status"
-                        class="discord-login-status"
-                        class:error={store.databaseStore.discordLoginError !== null}
-                        role="status"
-                        aria-live="polite"
-                        aria-atomic="true"
-                    >
-                        {store.databaseStore.discordLoginPending
-                            ? "Waiting for Discord..."
-                            : store.databaseStore.discordLoginError ?? ""}
-                    </p>
-
-                    <Button
-                        onclick={promptDiscordLogin}
-                        disabled={store.databaseStore.discordLoginPending}
-                        aria-busy={store.databaseStore.discordLoginPending}
-                        aria-describedby="discord-login-status"
-                        buttonStyle="icon"
-                    >
-                        Sign in with Discord
-                    </Button>
-                </div>
+                <DiscordSignin />
             {/if}
 
             <Button
@@ -137,27 +112,6 @@ overlays-panel {
 
     > :global(*) {
         pointer-events: auto;
-    }
-}
-
-.discord-login {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.discord-login-status {
-    min-height: 1rem;
-    max-width: 18rem;
-
-    margin: 0;
-
-    color: oklch(0.35 0.03 140);
-    font-size: 0.75rem;
-    line-height: 1rem;
-
-    &.error {
-        color: oklch(0.45 0.18 25);
     }
 }
 

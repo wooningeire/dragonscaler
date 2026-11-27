@@ -34,30 +34,17 @@ type PocketBaseWritePayload = Record<string, unknown>;
 
 const RECORD_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 const RECORD_ID_LENGTH = 15;
-const DISCORD_LOGIN_EXCHANGE_TIMEOUT_MS = 15_000;
-const DISCORD_LOGIN_TIMEOUT_MESSAGE = "The sign-in server did not respond. Try again in a moment.";
 const POCKETBASE_WRITE_OPTIONS = {
-    // A collection path alone is not a write idempotency key.
     requestKey: null,
 };
 
-
-class DiscordLoginTimeoutError extends Error {
-    constructor() {
-        super(DISCORD_LOGIN_TIMEOUT_MESSAGE);
-        this.name = "DiscordLoginTimeoutError";
-    }
-}
 
 
 export class DatabaseStore {
     private readonly pb: PocketBase;
     private readonly characterWrites = new WeakMap<Character, Promise<unknown>>();
     private readonly defaultIdentityWrites = new Map<string, Promise<IdentitySummary>>();
-    private discordLoginPromise: Promise<RecordAuthResponse> | null = null;
     userRecord = $state<AuthRecord>(null);
-    discordLoginError = $state<string | null>(null);
-    discordLoginPending = $state(false);
 
 
     constructor() {
@@ -387,113 +374,8 @@ export class DatabaseStore {
         });
     }
 
-    promptDiscordLogin() {
-        if (this.discordLoginPromise !== null) return this.discordLoginPromise;
 
-        this.discordLoginError = null;
-        this.discordLoginPending = true;
-        const loginPromise = this.performDiscordLogin();
-        this.discordLoginPromise = loginPromise;
-        void loginPromise
-            .catch(error => {
-                this.discordLoginError = this.discordLoginErrorText(error);
-            })
-            .finally(() => {
-                this.discordLoginPromise = null;
-                this.discordLoginPending = false;
-            });
 
-        return loginPromise;
-    }
-
-    private async performDiscordLogin() {
-        const authResult = await this.pb.collection(Collections.Accounts).authWithOAuth2({
-            provider: "discord",
-            scopes: ["identify"],
-            // Repeated realtime callbacks otherwise cancel the first OAuth exchange.
-            // Each UI login remains single-flight through discordLoginPromise.
-            requestKey: null,
-            // PocketBase forwards this only to the final code exchange. Limit the
-            // server request without limiting the user's time in Discord.
-            fetch: this.fetchDiscordOAuthExchange,
-        });
-
-        this.userRecord = authResult.record;
-
-        // PocketBase does not map Discord avatars into the file field by itself.
-        const avatarUrl = authResult.meta!.avatarUrl;
-        fetch(avatarUrl)
-            .then(async response => {
-                await this.pb.collection(Collections.Accounts).update(
-                    authResult.record.id,
-                    {
-                        avatar: new File(
-                            [await response.blob()],
-                            new URL(avatarUrl).pathname.split("/").at(-1) ?? "avatar",
-                        ),
-                    },
-                    POCKETBASE_WRITE_OPTIONS,
-                );
-
-                this.userRecord = await this.pb.collection(Collections.Accounts).getOne(authResult.record.id);
-            })
-            .catch(error => console.error(error));
-
-        await this.getDefaultIdentityForCurrentAccount();
-
-        return authResult;
-    }
-
-    private readonly fetchDiscordOAuthExchange: typeof fetch = async (
-        input,
-        init,
-    ) => {
-        const abortController = new AbortController();
-        let timedOut = false;
-        const abortFromRequest = () => abortController.abort(init?.signal?.reason);
-        const timeoutId = setTimeout(
-            () => {
-                timedOut = true;
-                abortController.abort();
-            },
-            DISCORD_LOGIN_EXCHANGE_TIMEOUT_MS,
-        );
-
-        if (init?.signal?.aborted) {
-            abortFromRequest();
-        } else {
-            init?.signal?.addEventListener("abort", abortFromRequest, {once: true});
-        }
-
-        try {
-            return await fetch(
-                input,
-                {
-                    ...init,
-                    signal: abortController.signal,
-                },
-            );
-        } catch (error) {
-            if (timedOut) throw new DiscordLoginTimeoutError();
-
-            throw error;
-        } finally {
-            clearTimeout(timeoutId);
-            init?.signal?.removeEventListener("abort", abortFromRequest);
-        }
-    };
-
-    private discordLoginErrorText(error: unknown) {
-        if (
-            error instanceof DiscordLoginTimeoutError
-            || (
-                error instanceof ClientResponseError
-                && error.originalError instanceof DiscordLoginTimeoutError
-            )
-        ) return DISCORD_LOGIN_TIMEOUT_MESSAGE;
-
-        return "Discord sign-in failed. Try again.";
-    }
 
     logout() {
         this.pb.authStore.clear();
@@ -915,7 +797,7 @@ export class DatabaseStore {
         return referenceImageId;
     }
 
-    private async getDefaultIdentityForCurrentAccount() {
+    async getDefaultIdentityForCurrentAccount() {
         if (this.userRecord === null) throw new Error("not authenticated");
 
         const accountId = this.userRecord.id;
