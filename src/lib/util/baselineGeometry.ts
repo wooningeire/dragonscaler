@@ -1,27 +1,5 @@
 import type { Point } from "#lib/types/Point";
 
-export type BaselineEditMode = "altitude" | "line" | "curve";
-
-export const DEFAULT_BASELINE_EDIT_MODE: BaselineEditMode = "curve";
-
-export const baselineEditModes: {
-    id: BaselineEditMode,
-    label: string,
-}[] = [
-    {
-        id: "altitude",
-        label: "Altitude",
-    },
-    {
-        id: "line",
-        label: "Line",
-    },
-    {
-        id: "curve",
-        label: "Curve",
-    },
-];
-
 const BSPLINE_SAMPLES_PER_SEGMENT = 8;
 const MIN_CURVE_POINT_DISTANCE = 0.002;
 
@@ -30,55 +8,6 @@ type CubicBezierSegment = {
     control1: Point,
     control2: Point,
     end: Point,
-};
-
-type BaselineBuildOptions = {
-    groundY?: number,
-};
-
-export const isBaselineEditMode = (value: string): value is BaselineEditMode => (
-    baselineEditModes.some(mode => mode.id === value)
-);
-
-export const clampBaselinePoint = (point: Point, aspect: number): Point => ({
-    x: clamp(point.x, 0, aspect),
-    y: clamp(point.y, 0, 1),
-});
-
-export const buildBaselinePoints = (
-    editMode: BaselineEditMode,
-    rawPoints: readonly Point[],
-    {
-        groundY = 0,
-    }: BaselineBuildOptions = {},
-): Point[] => {
-    if (rawPoints.length === 0) return [];
-
-    const firstPoint = rawPoints[0];
-    const lastPoint = rawPoints[rawPoints.length - 1];
-    const clampedGroundY = clamp(groundY, 0, 1);
-
-    if (editMode === "altitude") {
-        return [
-            {
-                x: lastPoint.x,
-                y: clampedGroundY,
-            },
-            {
-                x: lastPoint.x,
-                y: Math.max(lastPoint.y, clampedGroundY),
-            },
-        ];
-    }
-
-    if (editMode === "line") {
-        return [
-            clonePoint(firstPoint),
-            clonePoint(lastPoint),
-        ];
-    }
-
-    return compactCurvePoints(rawPoints);
 };
 
 export const pointsToPathD = (points: readonly Point[]) => {
@@ -263,10 +192,5 @@ const clonePoint = (point: Point): Point => ({
     x: point.x,
     y: point.y,
 });
-
-const clamp = (value: number, min: number, max: number) => Math.min(
-    Math.max(value, min),
-    max,
-);
 
 const formatCoordinate = (value: number) => Number(value.toFixed(6)).toString();

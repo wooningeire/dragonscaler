@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Draggable } from "@vaie/hui";
 import {
     onDestroy,
     untrack,
@@ -16,47 +17,12 @@ import {
 } from "#lib/types/Camera2d.svelte";
 import type { Character } from "#lib/types/Character.svelte";
 import CharacterCanvas from "./CharacterCanvas.svelte";
-import {
-    buildCharacterRenderFrame,
-    type CharacterRenderItem,
-    type BaselinePreview,
-    type CharacterRenderFrame,
-    type ShoulderPreview,
-} from "./characterRenderModel";
-import type { Point } from "#lib/types/Point";
-import {
-    buildBaselinePoints,
-    clampBaselinePoint,
-    computeBaselineArcLength,
-} from "#lib/util/baselineGeometry";
+import { buildCharacterRenderFrame } from "./characterRenderModel";
 import {
     characterProjectionMetrics,
     projectViewportYMeters,
     unprojectViewportYMeters,
 } from "#lib/util/viewportProjection";
-import { normalizeShoulderY } from "#lib/util/shoulderAltitude";
-
-type DragState =
-    | {
-        kind: "pan",
-        pointerId: number,
-    }
-    | {
-        kind: "anchor",
-        pointerId: number,
-        item: CharacterRenderItem,
-    }
-    | {
-        kind: "baseline",
-        pointerId: number,
-        item: CharacterRenderItem,
-    }
-    | {
-        kind: "shoulder",
-        pointerId: number,
-        item: CharacterRenderItem,
-    }
-    | null;
 
 type FocusedCharacterGeometry = {
     character: Character,
@@ -64,44 +30,19 @@ type FocusedCharacterGeometry = {
     shoulderY: number | null,
 };
 
-const MIN_SHOULDER_IMAGE_ALTITUDE = 1e-3;
+const MIDDLE_BUTTON_MASK = 4;
 
 let viewport: HTMLDivElement;
 let viewportWidth = $state(0);
 let viewportHeight = $state(0);
 let viewportLeft = $state(0);
 let viewportTop = $state(0);
-let dragState: DragState = $state(null);
-let rawDrawPoints: Point[] = $state([]);
 let focusedCharacterGeometry: FocusedCharacterGeometry | null = null;
-let shoulderPreviewY: number | null = $state(null);
 let focusedProjectionCharacter: Character | null = $state(null);
 let focusedProjectionTimeout: number | null = null;
 const focusedProjectedHeightTween = new Tween(cameraScaleToTweenValue(1), {duration: 0});
 const focusedProjectedHeight = $derived(cameraScaleFromTweenValue(focusedProjectedHeightTween.current));
-const baselinePreview: BaselinePreview = $derived.by(() => {
-    if (dragState?.kind !== "baseline") return null;
-
-    return {
-        character: dragState.item.character,
-        points: buildBaselinePoints(
-            store.characterManager.baselineEditMode,
-            rawDrawPoints,
-            {
-                groundY: dragState.item.character.anchor.y,
-            },
-        ),
-    };
-});
 const displayCharacters = $derived(store.characterManager.displayCharacters);
-const shoulderPreview: ShoulderPreview = $derived.by(() => {
-    if (dragState?.kind !== "shoulder" || shoulderPreviewY === null) return null;
-
-    return {
-        character: dragState.item.character,
-        y: shoulderPreviewY,
-    };
-});
 
 const logPerspective = $derived(store.characterManager.logPerspective);
 const focusOffsetPx = $derived({
@@ -161,16 +102,6 @@ $effect(() => {
     store.camera.viewportPositionPx.y = rect.top + rect.height / 2;
 });
 
-$effect(() => {
-    if (!store.characterManager.shoulderMarkingActive || viewport === undefined) return;
-
-    const viewportElement = viewport;
-    untrack(() => {
-        viewportElement.focus();
-    });
-});
-
-
 const renderFrame = $derived(buildCharacterRenderFrame({
     characters: displayCharacters,
     positionsX: store.characterManager.positionsX,
@@ -187,9 +118,6 @@ const renderFrame = $derived(buildCharacterRenderFrame({
     heightPx: viewportHeight,
     editingCharacter: store.characterManager.editingCharacter,
     selectedCharacter: store.characterManager.selectedCharacter,
-    activeMeasurementId: store.characterManager.activeMeasurementId,
-    baselinePreview,
-    shoulderPreview,
     projectionOverride,
     logPerspective,
     gridlinesOnTop: store.gridlinesOnTop,
@@ -222,6 +150,8 @@ const focusSelectedCharacter = (selected: Character) => {
     store.camera.setPosMetersYWithEase(pos.y);
     store.camera.setScalePxPerMeterWithEase(pos.scalePxPerMeter);
 };
+
+let canvas = $state<HTMLCanvasElement>()!;
 
 $effect(() => {
     const selected = store.characterManager.selectedCharacter;
@@ -279,300 +209,69 @@ $effect(() => {
         focusSelectedCharacter(selected);
     });
 });
-
-const viewportPointFromEvent = (event: PointerEvent): Point => {
-    if (viewport === undefined) {
-        return {
-            x: 0,
-            y: 0,
-        };
-    }
-
-    const rect = viewport.getBoundingClientRect();
-
-    return {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
-    };
-};
-
-const editingItem = () => renderFrame.items.find(item => item.editing) ?? null;
-const activeMeasurement = (character: Character) => (
-    character.measurements.find(measurement => (
-        measurement.id === store.characterManager.activeMeasurementId
-    )) ?? character.baseline
-);
-
-const baselinePointFromEvent = (
-    event: PointerEvent,
-    item: CharacterRenderItem,
-): Point => {
-    const point = viewportPointFromEvent(event);
-
-    return clampBaselinePoint(
-        {
-            x: (point.x - item.rectPx.x) / item.rectPx.width * item.aspect,
-            y: 1 - (point.y - item.rectPx.y) / item.rectPx.height,
-        },
-        item.aspect,
-    );
-};
-
-const shoulderYFromEvent = (
-    event: PointerEvent,
-    item: CharacterRenderItem,
-) => {
-    const groundY = item.character.anchor.y;
-    if (
-        !Number.isFinite(groundY)
-        || groundY < 0
-        || groundY >= 1
-        || item.rectPx.height <= 0
-    ) {
-        return null;
-    }
-
-    const minimumY = Math.min(
-        groundY + MIN_SHOULDER_IMAGE_ALTITUDE,
-        1,
-    );
-    const point = viewportPointFromEvent(event);
-    const imageY = 1 - (point.y - item.rectPx.y) / item.rectPx.height;
-
-    return Math.min(
-        Math.max(
-            imageY,
-            minimumY,
-        ),
-        1,
-    );
-};
-
-const anchorPointPx = (item: CharacterRenderItem): Point => ({
-    x: item.rectPx.x + item.character.anchor.x * item.rectPx.width,
-    y: item.rectPx.y + (1 - item.character.anchor.y) * item.rectPx.height,
-});
-
-const pointInsideItem = (point: Point, item: CharacterRenderItem) => (
-    point.x >= item.rectPx.x
-    && point.x <= item.rectPx.x + item.rectPx.width
-    && point.y >= item.rectPx.y
-    && point.y <= item.rectPx.y + item.rectPx.height
-);
-
-const pointerNearAnchorControl = (
-    point: Point,
-    item: CharacterRenderItem,
-) => {
-    const anchor = anchorPointPx(item);
-    return Math.hypot(
-        point.x - anchor.x,
-        point.y - anchor.y,
-    ) <= 16;
-};
-
-const capturePointer = (event: PointerEvent) => {
-    if (!(event.currentTarget instanceof HTMLElement)) return;
-
-    event.currentTarget.setPointerCapture(event.pointerId);
-};
-
-const releasePointer = (event: PointerEvent) => {
-    if (!(event.currentTarget instanceof HTMLElement)) return;
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-
-    event.currentTarget.releasePointerCapture(event.pointerId);
-};
-
-const beginPointerDrag = (event: PointerEvent) => {
-    if (event.button === 1) {
-        event.preventDefault();
-        capturePointer(event);
-        dragState = {
-            kind: "pan",
-            pointerId: event.pointerId,
-        };
-        return;
-    }
-
-    if (event.button !== 0) return;
-
-    const item = editingItem();
-    if (item === null) return;
-
-    const point = viewportPointFromEvent(event);
-    if (!pointInsideItem(point, item)) return;
-
-    event.preventDefault();
-    capturePointer(event);
-
-    if (pointerNearAnchorControl(point, item)) {
-        dragState = {
-            kind: "anchor",
-            pointerId: event.pointerId,
-            item,
-        };
-        return;
-    }
-
-    if (store.characterManager.shoulderMarkingActive) {
-        const shoulderY = shoulderYFromEvent(event, item);
-        if (shoulderY === null) {
-            releasePointer(event);
-            return;
-        }
-
-        shoulderPreviewY = shoulderY;
-        dragState = {
-            kind: "shoulder",
-            pointerId: event.pointerId,
-            item,
-        };
-        return;
-    }
-
-    const measurement = activeMeasurement(item.character);
-    if (
-        measurement === item.character.baseline
-        && measurement.referenceSizingMethod === "pixel_measurement"
-    ) return;
-
-    rawDrawPoints = [baselinePointFromEvent(event, item)];
-    dragState = {
-        kind: "baseline",
-        pointerId: event.pointerId,
-        item,
-    };
-};
-
-const continuePointerDrag = (event: PointerEvent) => {
-    if (dragState === null || dragState.pointerId !== event.pointerId) return;
-
-    event.preventDefault();
-
-    if (dragState.kind === "pan") {
-        store.camera.setPosMetersX(store.camera.posMetersX - event.movementX / store.camera.scalePxPerMeter);
-        store.camera.setPosMetersY(unprojectViewportYMeters(
-            projectViewportYMeters(
-                store.camera.posMetersY,
-                logPerspective,
-            ) + event.movementY / store.camera.scalePxPerMeter,
-            logPerspective,
-        ));
-        return;
-    }
-
-    if (dragState.kind === "anchor") {
-        const item = dragState.item;
-        const character = item.character;
-        character.anchor = {
-            x: Math.min(
-                Math.max(character.anchor.x + event.movementX / item.rectPx.width, 0),
-                1,
-            ),
-            y: Math.min(
-                Math.max(character.anchor.y - event.movementY / item.rectPx.height, 0),
-                1,
-            ),
-        };
-        character.shoulderY = normalizeShoulderY({
-            shoulderY: character.shoulderY,
-            groundY: character.anchor.y,
-        });
-        return;
-    }
-
-    if (dragState.kind === "shoulder") {
-        const shoulderY = shoulderYFromEvent(
-            event,
-            dragState.item,
-        );
-        if (shoulderY !== null) {
-            shoulderPreviewY = shoulderY;
-        }
-        return;
-    }
-
-    const nextPoint = baselinePointFromEvent(event, dragState.item);
-    rawDrawPoints = [
-        ...rawDrawPoints,
-        nextPoint,
-    ];
-};
-
-const clearPointerDrag = (event: PointerEvent) => {
-    event.preventDefault();
-    releasePointer(event);
-    rawDrawPoints = [];
-    shoulderPreviewY = null;
-    dragState = null;
-};
-
-
-const finishPointerDrag = (event: PointerEvent) => {
-    if (dragState === null || dragState.pointerId !== event.pointerId) return;
-
-    if (dragState.kind === "baseline") {
-        const character = dragState.item.character;
-        const points = buildBaselinePoints(
-            store.characterManager.baselineEditMode,
-            rawDrawPoints,
-            {
-                groundY: character.anchor.y,
-            },
-        );
-
-        if (computeBaselineArcLength(points) > 0) {
-            activeMeasurement(character).points = points;
-        }
-    }
-
-    if (dragState.kind === "shoulder" && shoulderPreviewY !== null) {
-        dragState.item.character.shoulderY = shoulderPreviewY;
-    }
-
-    clearPointerDrag(event);
-};
-
-const cancelPointerDrag = (event: PointerEvent) => {
-    if (dragState === null || dragState.pointerId !== event.pointerId) return;
-
-    clearPointerDrag(event);
-};
 </script>
 
-<character-viewport
-    class:shoulder-marking-active={store.characterManager.shoulderMarkingActive}
-    bind:this={viewport}
-    bind:clientWidth={viewportWidth}
-    bind:clientHeight={viewportHeight}
-    onpointerdown={beginPointerDrag}
-    onpointermove={continuePointerDrag}
-    onpointerup={finishPointerDrag}
-    onpointercancel={cancelPointerDrag}
-    onwheel={(event: WheelEvent) => {
-        const mouseX = event.clientX - store.camera.viewportPositionPx.x;
-        const mouseY = event.clientY - store.camera.viewportPositionPx.y;
+<Draggable
+    onDown={({ button }) => {
+        if (button !== 1) return;
 
-        const worldX = store.camera.posMetersX + mouseX / store.camera.scalePxPerMeter;
-        const projectedWorldY = projectViewportYMeters(
-            store.camera.posMetersY,
-            logPerspective,
-        ) - mouseY / store.camera.scalePxPerMeter;
+        canvas?.requestPointerLock();
+    }}
 
-        const scaleFac = 2 ** (-event.deltaY * 0.001);
-        store.camera.setScalePxPerMeter(store.camera.scalePxPerMeter * scaleFac);
+    onDrag={({ button, movement, pointerEvent }) => {
+        if (button !== 1) return;
 
-        store.camera.setPosMetersX(worldX - mouseX / store.camera.scalePxPerMeter);
-        store.camera.setPosMetersY(unprojectViewportYMeters(
-            projectedWorldY + mouseY / store.camera.scalePxPerMeter,
+        const camera = store.camera;
+        camera.setPosMetersX(camera.posMetersX - movement.x / camera.scalePxPerMeter);
+        camera.setPosMetersY(unprojectViewportYMeters(
+            projectViewportYMeters(
+                camera.posMetersY,
+                logPerspective,
+            ) + movement.y / camera.scalePxPerMeter,
             logPerspective,
         ));
+
+        pointerEvent.preventDefault();
     }}
-    role="application"
+
+    onUp={() => {
+        document.exitPointerLock();
+    }}
 >
-    <CharacterCanvas frame={renderFrame} />
-</character-viewport>
+    {#snippet dragTarget({ onpointerdown })}
+        <character-viewport
+            bind:this={viewport}
+            bind:clientWidth={viewportWidth}
+            bind:clientHeight={viewportHeight}
+            {onpointerdown}
+            onwheel={(event: WheelEvent) => {
+                const camera = store.camera;
+                const mouseX = event.clientX - camera.viewportPositionPx.x;
+                const mouseY = event.clientY - camera.viewportPositionPx.y;
+
+                const worldX = camera.posMetersX + mouseX / camera.scalePxPerMeter;
+                const projectedWorldY = projectViewportYMeters(
+                    camera.posMetersY,
+                    logPerspective,
+                ) - mouseY / camera.scalePxPerMeter;
+
+                const scaleFac = 2 ** (-event.deltaY * 0.001);
+                camera.setScalePxPerMeter(camera.scalePxPerMeter * scaleFac);
+                camera.setPosMetersX(worldX - mouseX / camera.scalePxPerMeter);
+                camera.setPosMetersY(unprojectViewportYMeters(
+                    projectedWorldY + mouseY / camera.scalePxPerMeter,
+                    logPerspective,
+                ));
+            }}
+            role="application"
+        >
+            <CharacterCanvas
+                frame={renderFrame}
+                bind:canvas
+            />
+        </character-viewport>
+    {/snippet}
+</Draggable>
 
 <style lang="scss">
 character-viewport {
@@ -584,10 +283,6 @@ character-viewport {
     display: grid;
     place-items: stretch;
     touch-action: none;
-
-    &.shoulder-marking-active {
-        cursor: crosshair;
-    }
 
     > :global(*) {
         grid-area: 1/1;

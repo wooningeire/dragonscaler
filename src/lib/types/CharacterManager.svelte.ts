@@ -1,13 +1,6 @@
 import { Character } from "./Character.svelte";
 import type { IdentitySummary } from "./Identity";
-import {
-    DEFAULT_BASELINE_EDIT_MODE,
-    isBaselineEditMode,
-    type BaselineEditMode,
-} from "#lib/util/baselineGeometry";
 import { characterViewportWidthForProjection } from "#lib/util/viewportProjection";
-
-const BASELINE_EDIT_MODE_STORAGE_KEY = "dragonscaler:baseline-edit-mode";
 
 type CharacterSpacingInput = Pick<
     Character,
@@ -50,9 +43,6 @@ export class CharacterManager {
     characters = $state<Character[]>([]);
     selectedCharacter = $state<Character | null>(null);
     editingCharacter = $state<Character | null>(null);
-    activeMeasurementId: string | null = $state(null);
-    baselineEditMode: BaselineEditMode = $state(readBaselineEditMode());
-    shoulderMarkingActive = $state(false);
 
     // 0 spacing: right-aligned by image right edge; 1 spacing: one after another.
     spacingFac = $state(1/3);
@@ -69,14 +59,6 @@ export class CharacterManager {
         this.logPerspective,
     ));
     
-    constructor() {
-        $effect.root(() => {
-            $effect(() => {
-                writeBaselineEditMode(this.baselineEditMode);
-            });
-        });
-    }
-
     addCharacter = (character: Character) => {
         this.characters.push(character);
     };
@@ -88,14 +70,10 @@ export class CharacterManager {
     editCharacter = (character: Character) => {
         this.selectCharacter(character);
         this.editingCharacter = character;
-        this.activeMeasurementId = character.baseline.id;
-        this.shoulderMarkingActive = false;
     };
 
     stopEditingCharacter = () => {
         this.editingCharacter = null;
-        this.activeMeasurementId = null;
-        this.shoulderMarkingActive = false;
     };
 
     removeCharacter = (character: Character) => {
@@ -114,21 +92,7 @@ export class CharacterManager {
 
         if (this.editingCharacter === character) {
             this.editingCharacter = null;
-            this.activeMeasurementId = null;
-            this.shoulderMarkingActive = false;
         }
-    };
-
-    setBaselineEditMode = (baselineEditMode: BaselineEditMode) => {
-        this.baselineEditMode = baselineEditMode;
-    };
-
-    setActiveMeasurementId = (activeMeasurementId: string | null) => {
-        this.activeMeasurementId = activeMeasurementId;
-    };
-
-    setShoulderMarkingActive = (active: boolean) => {
-        this.shoulderMarkingActive = active;
     };
 
     beginNewCharacter = (ownerIdentity: IdentitySummary) => {
@@ -140,31 +104,3 @@ export class CharacterManager {
         this.editCharacter(newCharacter);
     };
 }
-
-const readBaselineEditMode = (): BaselineEditMode => {
-    try {
-        if (typeof localStorage === "undefined") return DEFAULT_BASELINE_EDIT_MODE;
-
-        const storedValue = localStorage.getItem(BASELINE_EDIT_MODE_STORAGE_KEY);
-        if (storedValue === null) return DEFAULT_BASELINE_EDIT_MODE;
-
-        return isBaselineEditMode(storedValue)
-            ? storedValue
-            : DEFAULT_BASELINE_EDIT_MODE;
-    } catch {
-        return DEFAULT_BASELINE_EDIT_MODE;
-    }
-};
-
-const writeBaselineEditMode = (baselineEditMode: BaselineEditMode) => {
-    try {
-        if (typeof localStorage === "undefined") return;
-
-        localStorage.setItem(
-            BASELINE_EDIT_MODE_STORAGE_KEY,
-            baselineEditMode,
-        );
-    } catch {
-        // Storage can be unavailable in private contexts; the in-memory mode still works.
-    }
-};

@@ -73,16 +73,6 @@ export type CharacterRenderCamera = {
     viewportPositionPx: Point,
 };
 
-export type BaselinePreview = {
-    character: Character,
-    points: Point[],
-} | null;
-
-export type ShoulderPreview = {
-    character: Character,
-    y: number,
-} | null;
-
 type ProjectedMetersRange = {
     bottom: number,
     top: number,
@@ -115,9 +105,6 @@ export const buildCharacterRenderFrame = ({
     heightPx,
     editingCharacter,
     selectedCharacter = null,
-    activeMeasurementId = null,
-    baselinePreview = null,
-    shoulderPreview = null,
     projectionOverride = null,
     logPerspective = false,
     gridlinesOnTop = false,
@@ -129,9 +116,6 @@ export const buildCharacterRenderFrame = ({
     heightPx: number,
     editingCharacter: Character | null,
     selectedCharacter?: Character | null,
-    activeMeasurementId?: string | null,
-    baselinePreview?: BaselinePreview,
-    shoulderPreview?: ShoulderPreview,
     projectionOverride?: CharacterProjectionOverride | null,
     logPerspective?: boolean,
     gridlinesOnTop?: boolean,
@@ -180,7 +164,6 @@ export const buildCharacterRenderFrame = ({
         const editing = editingCharacter === character;
         const selected = selectedCharacter === character;
         const showAllMeasurements = editing || selected;
-        const previewMeasurementId = activeMeasurementId ?? character.referenceMeasurementId;
         const measurementLines = character.measurements
             .filter(measurement => (
                 showAllMeasurements
@@ -189,27 +172,18 @@ export const buildCharacterRenderFrame = ({
             ))
             .map(measurement => {
                 const isReference = measurement.id === character.referenceMeasurementId;
-                const isActivePreview = baselinePreview?.character === character
-                    && measurement.id === previewMeasurementId;
 
                 return {
                     measurementId: measurement.id,
                     points: isReference && measurement.referenceSizingMethod === "pixel_measurement"
                         ? []
-                        : isActivePreview
-                            ? baselinePreview.points
-                            : measurement.points,
+                        : measurement.points,
                     isReference,
                     isToShoulder: measurement.id === character.shoulderMeasurementId,
                 };
             });
         const referenceMeasurementLine = measurementLines.find(line => line.isReference);
-        const nameplateShoulderY = (
-            editing
-            && shoulderPreview?.character === character
-        )
-            ? shoulderPreview.y
-            : character.validShoulderY;
+        const nameplateShoulderY = character.validShoulderY;
         const opacity = mutedByEditMode ? EDIT_MUTED_OPACITY : 1;
         const nameplateReferenceHeightPx = nameplateShoulderY === null
             ? height

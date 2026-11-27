@@ -34,11 +34,6 @@ export {
 } from "./webgpu/frameContentRenderer";
 export type { TextureSizePx } from "./webgpu/types";
 
-export type WebGpuRendererStatus =
-    | "initializing"
-    | "ready"
-    | "unavailable";
-
 export class GpuViewportManager {
     private readonly canvas: HTMLCanvasElement;
     private readonly device: GPUDevice;

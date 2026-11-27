@@ -8,11 +8,11 @@ export const referenceSizingMethods: {
 }[] = [
     {
         id: "measurement_line",
-        label: "Draw a measurement line",
+        label: "Line",
     },
     {
         id: "pixel_measurement",
-        label: "Give a pixel measurement",
+        label: "Pixel count",
     },
 ];
 

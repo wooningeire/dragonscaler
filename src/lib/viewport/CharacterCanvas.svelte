@@ -6,11 +6,12 @@ import {
 
 let {
     frame,
+    canvas = $bindable(),
 }: {
     frame: CharacterRenderFrame,
+    canvas: HTMLCanvasElement,
 } = $props();
 
-let canvas: HTMLCanvasElement = $state()!;
 let manager: GpuViewportManager | null = $state(null);
 
 GpuViewportManager.mount({

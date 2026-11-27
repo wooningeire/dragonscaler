@@ -23,7 +23,7 @@ export class Baseline {
     readonly arcLength = $derived(computeBaselineArcLength(this.points));
 
     constructor({
-        id = createMeasurementId(),
+        id = crypto.randomUUID(),
         points = [
             {x: 0.5, y: 0},
             {x: 0.5, y: 0.5},
@@ -73,17 +73,3 @@ export class Baseline {
         this.pixelMeasurementPx = other.pixelMeasurementPx;
     }
 }
-
-
-let nextMeasurementId = 1;
-
-const createMeasurementId = () => {
-    if (typeof globalThis.crypto?.randomUUID === "function") {
-        return globalThis.crypto.randomUUID();
-    }
-
-    const id = `measurement-${nextMeasurementId}`;
-    nextMeasurementId += 1;
-
-    return id;
-};

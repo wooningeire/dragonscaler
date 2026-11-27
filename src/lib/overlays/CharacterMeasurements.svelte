@@ -4,18 +4,17 @@ import RadioGroup from "#lib/components/RadioGroup.svelte";
 import TextEntry from "#lib/components/TextEntry.svelte";
 import type { Baseline } from "#lib/types/Baseline.svelte";
 import type { Character } from "#lib/types/Character.svelte";
-import { store } from "#lib/types/Store.svelte";
-import {
-    baselineEditModes,
-    isBaselineEditMode,
-} from "#lib/util/baselineGeometry";
 import {
     formatMeasurementValue,
     isMeasurementUnit,
     measurementUnits,
     measurementUnitToMeters,
 } from "#lib/util/measurementUnits";
-import { formatPixelMeasurementValue } from "#lib/util/referenceSizing";
+import {
+    formatPixelMeasurementValue,
+    isReferenceSizingMethod,
+    referenceSizingMethods,
+} from "#lib/util/referenceSizing";
 
 let {
     character,
@@ -29,23 +28,6 @@ const referenceMeasurement = $derived(character.baseline);
 const referenceUnit = $derived(referenceMeasurement.measurementUnit);
 const pixelCountSelected = $derived(
     referenceMeasurement.referenceSizingMethod === "pixel_measurement",
-);
-const activeMeasurementIsReference = $derived(
-    store.characterManager.activeMeasurementId === null
-    || store.characterManager.activeMeasurementId === referenceMeasurement.id,
-);
-const measurementRedrawModes = $derived([
-    ...baselineEditModes,
-    {
-        id: "pixel_measurement",
-        label: "Pixel count",
-        disabled: !activeMeasurementIsReference,
-    },
-]);
-const measurementRedrawMode = $derived(
-    activeMeasurementIsReference && pixelCountSelected
-        ? "pixel_measurement"
-        : store.characterManager.baselineEditMode,
 );
 
 const measurementName = (
@@ -100,48 +82,10 @@ const setPixelMeasurement = (value: string) => {
         : null;
 };
 
-const setMeasurementRedrawMode = (value: string) => {
-    if (value === "pixel_measurement") {
-        if (!activeMeasurementIsReference) return;
+const setReferenceSizingMethod = (value: string) => {
+    if (!isReferenceSizingMethod(value)) return;
 
-        referenceMeasurement.referenceSizingMethod = "pixel_measurement";
-        store.characterManager.setActiveMeasurementId(referenceMeasurement.id);
-        return;
-    }
-
-    if (!isBaselineEditMode(value)) return;
-
-    if (activeMeasurementIsReference) {
-        referenceMeasurement.referenceSizingMethod = "measurement_line";
-    }
-    store.characterManager.setBaselineEditMode(value);
-};
-
-const selectMeasurement = (measurement: Baseline) => {
-    store.characterManager.setActiveMeasurementId(measurement.id);
-    store.characterManager.setShoulderMarkingActive(false);
-};
-
-const selectReferenceMeasurement = (measurement: Baseline) => {
-    character.setReferenceMeasurement(measurement);
-    selectMeasurement(measurement);
-};
-
-const selectShoulderMeasurement = (measurement: Baseline) => {
-    character.setShoulderMeasurement(measurement);
-    selectMeasurement(measurement);
-};
-
-const addMeasurement = () => {
-    selectMeasurement(character.addMeasurement());
-};
-
-const removeMeasurement = (measurement: Baseline) => {
-    character.removeMeasurement(measurement);
-
-    if (store.characterManager.activeMeasurementId === measurement.id) {
-        store.characterManager.setActiveMeasurementId(character.baseline.id);
-    }
+    referenceMeasurement.referenceSizingMethod = value;
 };
 
 </script>
@@ -149,15 +93,6 @@ const removeMeasurement = (measurement: Baseline) => {
 <section class="character-measurements" aria-labelledby="character-measurements-title">
     <header>
         <h3 id="character-measurements-title">Measurements</h3>
-
-        <div class="list-actions">
-            <Button
-                onclick={addMeasurement}
-                {disabled}
-            >
-                Add measurement
-            </Button>
-        </div>
     </header>
 
     <div class="measurement-list" role="list">
@@ -173,14 +108,10 @@ const removeMeasurement = (measurement: Baseline) => {
             {@const name = measurementName(measurement, index)}
             {@const isReference = measurement.id === character.referenceMeasurementId}
             {@const isToShoulder = measurement.id === character.shoulderMeasurementId}
-            {@const isActive = (
-                measurement.id === store.characterManager.activeMeasurementId
-                || (store.characterManager.activeMeasurementId === null && isReference)
-            )}
 
             <article
                 class="measurement-row"
-                class:active={isActive}
+                class:active={isReference}
                 role="listitem"
                 data-measurement-id={measurement.id}
             >
@@ -217,7 +148,7 @@ const removeMeasurement = (measurement: Baseline) => {
                         type="radio"
                         name="character-reference-measurement"
                         checked={isReference}
-                        onchange={() => selectReferenceMeasurement(measurement)}
+                        onchange={() => character.setReferenceMeasurement(measurement)}
                         aria-label={`Use ${name} as reference`}
                         {disabled}
                     />
@@ -230,7 +161,7 @@ const removeMeasurement = (measurement: Baseline) => {
                         type="radio"
                         name="character-shoulder-measurement"
                         checked={isToShoulder}
-                        onchange={() => selectShoulderMeasurement(measurement)}
+                        onchange={() => character.setShoulderMeasurement(measurement)}
                         aria-label={`Use ${name} as shoulder measurement`}
                         disabled={disabled || (
                             isReference
@@ -243,15 +174,7 @@ const removeMeasurement = (measurement: Baseline) => {
 
                 <div class="measurement-actions">
                     <Button
-                        onclick={() => selectMeasurement(measurement)}
-                        {disabled}
-                        aria-pressed={isActive}
-                    >
-                        Edit line
-                    </Button>
-
-                    <Button
-                        onclick={() => removeMeasurement(measurement)}
+                        onclick={() => character.removeMeasurement(measurement)}
                         disabled={disabled || character.measurements.length === 1}
                         red
                     >
@@ -263,15 +186,15 @@ const removeMeasurement = (measurement: Baseline) => {
     </div>
 
     <div class="measurement-controls">
-        <div class="measurement-redraw-control">
-            <span class="control-label">Redraw measurement as</span>
+        <div class="reference-sizing-control">
+            <span class="control-label">Reference sizing</span>
 
             <RadioGroup
-                ariaLabel="Redraw measurement as"
-                name="measurement-redraw-mode"
-                options={measurementRedrawModes}
-                value={measurementRedrawMode}
-                onValueChange={setMeasurementRedrawMode}
+                ariaLabel="Reference sizing"
+                name="reference-sizing-method"
+                options={referenceSizingMethods}
+                value={referenceMeasurement.referenceSizingMethod}
+                onValueChange={setReferenceSizingMethod}
             />
         </div>
 
@@ -285,7 +208,7 @@ const removeMeasurement = (measurement: Baseline) => {
             />
         </div>
 
-        {#if measurementRedrawMode === "pixel_measurement"}
+        {#if pixelCountSelected}
             <label class="pixel-measurement-input">
                 <span>Pixel count</span>
 
@@ -326,7 +249,6 @@ const removeMeasurement = (measurement: Baseline) => {
     }
 }
 
-.list-actions,
 .measurement-actions {
     display: flex;
     flex-wrap: wrap;
@@ -415,14 +337,14 @@ const removeMeasurement = (measurement: Baseline) => {
     min-width: 0;
 }
 
-.measurement-redraw-control,
+.reference-sizing-control,
 .measurement-unit-control,
 .pixel-measurement-input {
     display: grid;
     min-width: 0;
 }
 
-.measurement-redraw-control {
+.reference-sizing-control {
     gap: 0.25rem;
 }
 
@@ -471,7 +393,7 @@ const removeMeasurement = (measurement: Baseline) => {
         grid-template-columns: minmax(0, 1fr) max-content;
     }
 
-    .measurement-redraw-control,
+    .reference-sizing-control,
     .pixel-measurement-input {
         grid-column: 1 / -1;
     }
@@ -490,7 +412,7 @@ const removeMeasurement = (measurement: Baseline) => {
 
     .measurement-value,
     .measurement-actions,
-    .measurement-redraw-control,
+    .reference-sizing-control,
     .measurement-unit-control,
     .pixel-measurement-input {
         grid-column: 1 / -1;
