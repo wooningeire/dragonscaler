@@ -21,7 +21,7 @@ export class Store {
         y: (this.viewportInsetsPx.top - this.viewportInsetsPx.bottom) * 0.5,
     });
 
-    readonly cameraOrbit = new CameraOrbit(() => this.viewportDimsPx.height);
+    readonly cameraOrbit = new CameraOrbit();
     readonly camera = new Camera(this.cameraOrbit, this.viewportDimsPx);
 
     gridlinesOnTop = $state(true);

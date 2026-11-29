@@ -2,25 +2,17 @@ import { Tween } from "svelte/motion";
 import { mat4d, vec3d, type Vec3Arg } from "wgpu-matrix";
 import type { Point } from "../character/measurement/Point";
 import { mod, PI_2, REV } from "../math";
-import type { Camera } from "./Camera.svelte";
 
 
 const ORBIT_CONTROL_SCALE = 0.005;
 
-type OrbitMoveOptions = {
-    duration: number,
-    easing: (t: number) => number,
-};
-
 export class CameraOrbit {
-    private readonly viewportHeight: () => number;
-    private readonly zoomTween = new Tween(Math.log2(72), {duration: 0});
+    private readonly radiusTween = new Tween(Math.log2(3), {duration: 0});
     private readonly targetTween = new Tween({x: 0, y: 2, z: 0}, {duration: 0});
 
     lat = $state(PI_2);
     long = $state(0);
-    readonly zoom = $derived(2 ** this.zoomTween.current);
-    readonly radius = $derived.by(() => Math.max(1, this.viewportHeight()) * 0.5 / this.zoom);
+    readonly radius = $derived(2 ** this.radiusTween.current);
 
     readonly offset = $derived.by(() => {
         const {x, y, z} = this.targetTween.current;
@@ -37,14 +29,17 @@ export class CameraOrbit {
     ));
     readonly viewInvMat = $derived(mat4d.mul(mat4d.translation(this.pos), this.orientation));
 
-    constructor(viewportHeight: () => number) {
-        this.viewportHeight = viewportHeight;
-    }
-
-    moveTo(target: Vec3Arg, zoom?: number, options?: OrbitMoveOptions) {
-        if (zoom !== undefined) {
-            if (!Number.isFinite(zoom) || zoom <= 0) return;
-            this.zoomTween.set(Math.log2(zoom), options);
+    moveTo(
+        target: Vec3Arg,
+        radius?: number,
+        options?: {
+            duration: number,
+            easing: (t: number) => number,
+        },
+    ) {
+        if (radius !== undefined) {
+            if (!Number.isFinite(radius) || radius <= 0) return;
+            this.radiusTween.set(Math.log2(radius), options);
         }
 
         this.targetTween.set({
@@ -54,9 +49,8 @@ export class CameraOrbit {
         }, options);
     }
 
-    pan(movement: Point, camera: Camera) {
-        const delta = camera.screenOffsetToWorld(movement.x, movement.y);
-        this.moveTo(vec3d.sub(this.offset, delta));
+    pan(deltaMeters: Vec3Arg) {
+        this.moveTo(vec3d.sub(this.offset, deltaMeters));
     }
 
     turn(movement: Point) {

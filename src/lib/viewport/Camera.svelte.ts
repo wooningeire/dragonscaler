@@ -10,6 +10,8 @@ type ViewportDimsPx = {
     height: number,
 };
 
+const REFERENCE_HEIGHT_PX = 432;
+
 export class Camera {
     private readonly controlScheme: CameraControlScheme;
     readonly viewportDimsPx: ViewportDimsPx;
@@ -19,15 +21,15 @@ export class Camera {
     private readonly width = $derived.by(() => Math.max(1, this.viewportDimsPx.width));
     private readonly height = $derived.by(() => Math.max(1, this.viewportDimsPx.height));
     readonly aspect = $derived(this.width / this.height);
-    readonly tanHalfFovy = $derived(Math.tan(this.fovy * 0.5));
+    private readonly tanHalfFovy = $derived(Math.tan(this.fovy * 0.5));
     readonly scalePxPerMeter = $derived.by(() => (
-        this.height / (2 * this.controlScheme.radius * this.tanHalfFovy)
+        REFERENCE_HEIGHT_PX / (2 * this.controlScheme.radius * this.tanHalfFovy)
     ));
 
     readonly proj = $derived.by(() => {
-        // Match the vertical span of a perspective camera at the orbit target.
+        // Evaluate fovy at the reference height to keep pixel scale stable on resize.
         const distance = this.controlScheme.radius;
-        const halfHeight = distance * this.tanHalfFovy;
+        const halfHeight = this.height / (2 * this.scalePxPerMeter);
         const halfWidth = halfHeight * this.aspect;
 
         return mat4d.ortho(

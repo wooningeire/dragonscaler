@@ -86,7 +86,8 @@ const focusSelectedCharacter = (selected: Character) => {
     if (index === -1) return;
 
     const {x, y, scalePxPerMeter} = store.centeredCameraPosition(index);
-    cameraOrbit.moveTo([x, y, 0], scalePxPerMeter * camera.tanHalfFovy, CAMERA_EASE_OPTIONS);
+    const radius = cameraOrbit.radius * (camera.scalePxPerMeter / scalePxPerMeter);
+    cameraOrbit.moveTo([x, y, 0], radius, CAMERA_EASE_OPTIONS);
 };
 
 let canvas = $state<HTMLCanvasElement>()!;
@@ -154,7 +155,7 @@ $effect(() => {
     onDrag={({ button, movement, pointerEvent }) => {
         if (button !== 1) return;
 
-        cameraOrbit.pan(movement, camera);
+        cameraOrbit.pan(camera.screenOffsetToWorld(movement.x, movement.y));
         pointerEvent.preventDefault();
     }}
 
@@ -178,7 +179,7 @@ $effect(() => {
                 );
                 cameraOrbit.moveTo(
                     vec3d.addScaled(cameraOrbit.offset, offset, 1 - 1 / factor),
-                    cameraOrbit.zoom * factor,
+                    cameraOrbit.radius / factor,
                 );
             }}
             role="application"
