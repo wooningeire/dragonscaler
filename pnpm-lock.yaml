@@ -14,6 +14,9 @@ importers:
       pocketbase:
         specifier: ^0.29.0
         version: 0.29.0
+      wgpu-matrix:
+        specifier: ^3.4.2
+        version: 3.4.2
     devDependencies:
       '@playwright/test':
         specifier: ^1.65.1
@@ -698,6 +701,9 @@ packages:
       vite:
         optional: true
 
+  wgpu-matrix@3.4.2:
+    resolution: {integrity: sha512-IfZFbG7olEYBD76VCZy2TzqM57GKy3LT++AZh37tMHPPByO6R2h61zXGBZFNPi2IzxNivNi8y5dvze5PjaczjA==}
+
   zimmerframe@1.1.5:
     resolution: {integrity: sha512-msJxIvYDYcoNL+PJsu+7qmpDWsYmAxTY+2TNYXXF0hzBzBk0BMecOqDOG/EckUoKCuKwObfbugIl8QpqHDXeFA==}
 
@@ -1191,5 +1197,7 @@ snapshots:
   vitefu@1.1.4(vite@8.4.0(sass@1.108.2)):
     optionalDependencies:
       vite: 8.4.0(sass@1.108.2)
+
+  wgpu-matrix@3.4.2: {}
 
   zimmerframe@1.1.5: {}

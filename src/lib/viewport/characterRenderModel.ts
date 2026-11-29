@@ -1,20 +1,19 @@
-import type { Character } from "#lib/character/Character.svelte";
-import type { CharacterImage } from "#lib/character/CharacterImage.svelte";
-import type { IdentitySummary } from "#lib/character/Identity";
-import type { Point } from "#lib/character/measurement/Point";
-import {
-    characterProjectionMetrics,
-    projectViewportYMeters,
-    unprojectViewportYMeters,
-} from "#lib/character/viewportProjection";
+import { mat4d, vec2d, vec3d, type Mat4d } from "wgpu-matrix";
+import type { Character } from "../character/Character.svelte";
+import type { CharacterImage } from "../character/CharacterImage.svelte";
+import type { IdentitySummary } from "../character/Identity";
+import type { Point } from "../character/measurement/Point";
+import type { Camera } from "./Camera.svelte";
 
 
-export type RectPx = {
+export type Rect = {
     x: number,
     y: number,
     width: number,
     height: number,
 };
+
+export type RectPx = Rect;
 
 export type CharacterRenderItem = {
     character: Character,
@@ -22,7 +21,9 @@ export type CharacterRenderItem = {
     flippedHorizontally: boolean,
     name: string,
     owners: IdentitySummary[],
+    quadMeters: Rect,
     rectPx: RectPx,
+    imageToScreenMat: Mat4d,
     measurementLines: CharacterMeasurementRenderItem[],
     /** @deprecated Use measurementLines. */
     baselinePoints: Point[],
@@ -53,6 +54,8 @@ export type GridlineRenderItem = {
 export type CharacterRenderFrame = {
     widthPx: number,
     heightPx: number,
+    viewProjMat: Mat4d,
+    screenToClipMat: Mat4d,
     gridlineStepMeters: number,
     gridlinesOnTop: boolean,
     gridlines: GridlineRenderItem[],
@@ -66,100 +69,57 @@ export type CharacterProjectionOverride = {
     centerProjectedYMeters: number,
 };
 
-export type CharacterRenderCamera = {
-    posMetersX: number,
-    posMetersY: number,
-    scalePxPerMeter: number,
-    viewportPositionPx: Point,
-};
-
-type ProjectedMetersRange = {
-    bottom: number,
-    top: number,
-};
-
-type LogGridlineCandidate = {
-    coordMeters: number,
-    projectedYMeters: number,
-};
-
-type OffsetLogGridlineCandidate = LogGridlineCandidate & {
-    offsetPx: number,
-};
-
 const EDIT_MUTED_OPACITY = 0.3333333;
 const BASELINE_OPACITY = 0.3333333;
 const LABEL_TARGET_SCALE_PX = 96;
 const TARGET_GRIDLINE_STEP_PX = 144;
-const LOG_GRIDLINE_EPSILON = 1e-4;
-const LOG_GRIDLINE_MAGNITUDE_FACTOR = 4;
-const LOG_GRIDLINE_MIN_GAP_PX = TARGET_GRIDLINE_STEP_PX / 3;
-const MAX_LOG_GRIDLINE_CANDIDATES_PER_SIGN = 256;
-const MAX_LOG_PROJECTED_MAGNITUDE = Math.log(Number.MAX_VALUE);
 
 export const buildCharacterRenderFrame = ({
     characters,
     positionsX,
     camera,
-    widthPx,
-    heightPx,
     editingCharacter,
     selectedCharacter = null,
     projectionOverride = null,
-    logPerspective = false,
     gridlinesOnTop = false,
 }: {
     characters: Character[],
     positionsX: number[],
-    camera: CharacterRenderCamera,
-    widthPx: number,
-    heightPx: number,
+    camera: Camera,
     editingCharacter: Character | null,
     selectedCharacter?: Character | null,
     projectionOverride?: CharacterProjectionOverride | null,
-    logPerspective?: boolean,
     gridlinesOnTop?: boolean,
 }): CharacterRenderFrame => {
+    const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
+    const {viewProjMat, screenToClipMat, worldToScreenMat} = camera;
     const gridlineStepMeters = 2 ** Math.round(-Math.log2(camera.scalePxPerMeter / TARGET_GRIDLINE_STEP_PX));
     const gridlines = buildGridlines({
         camera,
         widthPx,
         heightPx,
         gridlineStepMeters,
-        logPerspective,
     });
-    const projectedCameraYMeters = projectViewportYMeters(
-        camera.posMetersY,
-        logPerspective,
-    );
-    const screenYMetersAsPx = (yMeters: number) => (
-        camera.viewportPositionPx.y
-        - (
-            projectViewportYMeters(
-                yMeters,
-                logPerspective,
-            ) - projectedCameraYMeters
-        ) * camera.scalePxPerMeter
-    );
     const items = characters.map((character, index) => {
-        const projectionMetrics = characterProjectionMetrics(
-            character,
-            logPerspective,
+        const override = projectionOverride?.character === character ? projectionOverride : null;
+        const heightMeters = override?.projectedHeightMeters ?? character.scaleFac;
+        const widthMeters = heightMeters * character.aspect;
+        const leftMeters = override === null ? positionsX[index] : override.centerXMeters - widthMeters * 0.5;
+        const bottomMeters = override === null
+            ? -character.anchor.y * heightMeters
+            : override.centerProjectedYMeters - heightMeters * 0.5;
+        const quadMeters = {
+            x: leftMeters,
+            y: bottomMeters + heightMeters,
+            width: widthMeters,
+            height: -heightMeters,
+        };
+        const imageToScreenMat = mat4d.scale(
+            mat4d.translate(worldToScreenMat, [leftMeters, bottomMeters, 0]),
+            [heightMeters, heightMeters, 1],
         );
-        const projectedHeightMeters = projectionOverride?.character === character
-            ? projectionOverride.projectedHeightMeters
-            : projectionMetrics.height;
-        const height = projectedHeightMeters * camera.scalePxPerMeter;
-        const anchorY = screenYMetersAsPx(0);
-        const width = projectedHeightMeters * character.aspect * camera.scalePxPerMeter;
-        const centerPx = projectionOverride?.character === character
-            ? {
-                x: camera.viewportPositionPx.x
-                    + (projectionOverride.centerXMeters - camera.posMetersX) * camera.scalePxPerMeter,
-                y: camera.viewportPositionPx.y
-                    - (projectionOverride.centerProjectedYMeters - projectedCameraYMeters) * camera.scalePxPerMeter,
-            }
-            : null;
+        const [x, y] = vec2d.transformMat4([0, 1], imageToScreenMat);
+        const [width, height] = vec3d.transformMat4Upper3x3([character.aspect, -1, 0], imageToScreenMat);
         const mutedByEditMode = editingCharacter !== null && editingCharacter !== character;
         const editing = editingCharacter === character;
         const selected = selectedCharacter === character;
@@ -198,16 +158,9 @@ export const buildCharacterRenderFrame = ({
             flippedHorizontally: character.image?.flippedHorizontally ?? false,
             name: character.name,
             owners: character.ownerIdentities,
-            rectPx: {
-                x: centerPx === null ? (
-                    camera.viewportPositionPx.x + (positionsX[index] - camera.posMetersX) * camera.scalePxPerMeter
-                ) : centerPx.x - width * 0.5,
-                y: centerPx === null ? (
-                    anchorY - (1 - character.anchor.y) * height
-                ) : centerPx.y - height * 0.5,
-                width,
-                height,
-            },
+            quadMeters,
+            rectPx: {x, y, width, height},
+            imageToScreenMat,
             measurementLines,
             baselinePoints: referenceMeasurementLine?.points ?? [],
             aspect: character.aspect,
@@ -224,6 +177,8 @@ export const buildCharacterRenderFrame = ({
     return {
         widthPx,
         heightPx,
+        viewProjMat,
+        screenToClipMat,
         gridlineStepMeters,
         gridlinesOnTop,
         gridlines,
@@ -236,346 +191,38 @@ const buildGridlines = ({
     widthPx,
     heightPx,
     gridlineStepMeters,
-    logPerspective,
 }: {
-    camera: CharacterRenderCamera,
+    camera: Camera,
     widthPx: number,
     heightPx: number,
     gridlineStepMeters: number,
-    logPerspective: boolean,
 }) => {
     const gridlines: GridlineRenderItem[] = [];
-    appendVerticalGridlines(
-        gridlines,
-        {
-            camera,
-            widthPx,
-            heightPx,
-            gridlineStepMeters,
-        },
-    );
+    if (widthPx <= 0 || heightPx <= 0) return gridlines;
 
-    if (logPerspective) {
-        appendLogHorizontalGridlines(
-            gridlines,
-            {
-                camera,
-                heightPx,
-                gridlineStepMeters,
-            },
-        );
-        return gridlines;
-    }
-
-    appendLinearHorizontalGridlines(
-        gridlines,
-        {
-            camera,
-            heightPx,
-            gridlineStepMeters,
-        },
-    );
-
-    return gridlines;
-};
-
-const appendVerticalGridlines = (
-    gridlines: GridlineRenderItem[],
-    {
-        camera,
-        widthPx,
-        gridlineStepMeters,
-    }: {
-        camera: CharacterRenderCamera,
-        widthPx: number,
-        heightPx: number,
-        gridlineStepMeters: number,
-    },
-) => {
-    const boundsMeters = {
-        left: camera.posMetersX - widthPx * 0.5 / camera.scalePxPerMeter,
-        right: camera.posMetersX + widthPx * 0.5 / camera.scalePxPerMeter,
-    };
-
-    let xMeters = Math.floor(boundsMeters.left / gridlineStepMeters) * gridlineStepMeters;
-    while (xMeters < boundsMeters.right) {
+    const [left, top] = camera.screenToWorld(0, 0);
+    const [right, bottom] = camera.screenToWorld(widthPx, heightPx);
+    let xMeters = Math.floor(left / gridlineStepMeters) * gridlineStepMeters;
+    while (xMeters < right) {
         gridlines.push({
             orientation: "x",
-            offsetPx: camera.viewportPositionPx.x + (xMeters - camera.posMetersX) * camera.scalePxPerMeter,
+            offsetPx: camera.worldToScreen(xMeters, 0)[0],
             coordMeters: xMeters,
             weight: "light",
         });
         xMeters += gridlineStepMeters;
     }
-};
 
-const appendLinearHorizontalGridlines = (
-    gridlines: GridlineRenderItem[],
-    {
-        camera,
-        heightPx,
-        gridlineStepMeters,
-    }: {
-        camera: CharacterRenderCamera,
-        heightPx: number,
-        gridlineStepMeters: number,
-    },
-) => {
-    const projectedCameraYMeters = projectViewportYMeters(
-        camera.posMetersY,
-        false,
-    );
-    const boundsMeters = {
-        bottom: unprojectViewportYMeters(
-            projectedCameraYMeters - heightPx * 0.5 / camera.scalePxPerMeter,
-            false,
-        ),
-        top: unprojectViewportYMeters(
-            projectedCameraYMeters + heightPx * 0.5 / camera.scalePxPerMeter,
-            false,
-        ),
-    };
-
-    let yMeters = Math.floor(boundsMeters.bottom / gridlineStepMeters) * gridlineStepMeters;
-    while (yMeters < boundsMeters.top) {
+    let yMeters = Math.floor(bottom / gridlineStepMeters) * gridlineStepMeters;
+    while (yMeters < top) {
         gridlines.push({
             orientation: "y",
-            offsetPx: camera.viewportPositionPx.y - (
-                projectViewportYMeters(
-                    yMeters,
-                    false,
-                ) - projectedCameraYMeters
-            ) * camera.scalePxPerMeter,
+            offsetPx: camera.worldToScreen(0, yMeters)[1],
             coordMeters: yMeters,
             weight: Math.abs(yMeters) < 1e-4 ? "origin" : "strong",
         });
         yMeters += gridlineStepMeters;
     }
-};
 
-const appendLogHorizontalGridlines = (
-    gridlines: GridlineRenderItem[],
-    {
-        camera,
-        heightPx,
-        gridlineStepMeters,
-    }: {
-        camera: CharacterRenderCamera,
-        heightPx: number,
-        gridlineStepMeters: number,
-    },
-) => {
-    const projectedCameraYMeters = projectViewportYMeters(
-        camera.posMetersY,
-        true,
-    );
-    const boundsProjectedMeters = {
-        bottom: projectedCameraYMeters - heightPx * 0.5 / camera.scalePxPerMeter,
-        top: projectedCameraYMeters + heightPx * 0.5 / camera.scalePxPerMeter,
-    };
-    // Log gridlines are labeled in physical meters, but stepping every physical
-    // meter can explode after unprojecting a wide log-space viewport.
-    const gridlineCandidates = logHorizontalGridlineCandidates({
-        boundsProjectedMeters,
-        gridlineStepMeters,
-        scalePxPerMeter: camera.scalePxPerMeter,
-    })
-        .map(candidate => ({
-            ...candidate,
-            offsetPx: camera.viewportPositionPx.y - (
-                candidate.projectedYMeters - projectedCameraYMeters
-            ) * camera.scalePxPerMeter,
-        }))
-        .sort((a, b) => (
-            Math.abs(a.projectedYMeters - projectedCameraYMeters)
-            - Math.abs(b.projectedYMeters - projectedCameraYMeters)
-        ));
-    const acceptedGridlines: OffsetLogGridlineCandidate[] = [];
-
-    for (const candidate of gridlineCandidates) {
-        const hasNearbyGridline = acceptedGridlines.some(accepted => (
-            Math.abs(accepted.offsetPx - candidate.offsetPx) < LOG_GRIDLINE_MIN_GAP_PX
-        ));
-        if (hasNearbyGridline) continue;
-
-        acceptedGridlines.push(candidate);
-    }
-
-    acceptedGridlines
-        .sort((a, b) => a.offsetPx - b.offsetPx)
-        .forEach(candidate => {
-            gridlines.push({
-                orientation: "y",
-                offsetPx: candidate.offsetPx,
-                coordMeters: candidate.coordMeters,
-                weight: Math.abs(candidate.coordMeters) < LOG_GRIDLINE_EPSILON ? "origin" : "strong",
-            });
-        });
-};
-
-const logHorizontalGridlineCandidates = ({
-    boundsProjectedMeters,
-    gridlineStepMeters,
-    scalePxPerMeter,
-}: {
-    boundsProjectedMeters: ProjectedMetersRange,
-    gridlineStepMeters: number,
-    scalePxPerMeter: number,
-}) => {
-    const candidates: LogGridlineCandidate[] = [];
-
-    if (
-        boundsProjectedMeters.bottom <= 0
-        && 0 < boundsProjectedMeters.top
-    ) {
-        candidates.push({
-            coordMeters: 0,
-            projectedYMeters: 0,
-        });
-    }
-
-    appendSignedLogGridlineCandidates(
-        candidates,
-        {
-            boundsProjectedMeters,
-            gridlineStepMeters,
-            scalePxPerMeter,
-            sign: 1,
-        },
-    );
-    appendSignedLogGridlineCandidates(
-        candidates,
-        {
-            boundsProjectedMeters,
-            gridlineStepMeters,
-            scalePxPerMeter,
-            sign: -1,
-        },
-    );
-
-    return candidates;
-};
-
-const appendSignedLogGridlineCandidates = (
-    candidates: LogGridlineCandidate[],
-    {
-        boundsProjectedMeters,
-        gridlineStepMeters,
-        scalePxPerMeter,
-        sign,
-    }: {
-        boundsProjectedMeters: ProjectedMetersRange,
-        gridlineStepMeters: number,
-        scalePxPerMeter: number,
-        sign: 1 | -1,
-    },
-) => {
-    const visibleProjectedMagnitudes = sign > 0
-        ? {
-            min: Math.max(
-                boundsProjectedMeters.bottom,
-                0,
-            ),
-            max: Math.max(
-                boundsProjectedMeters.top,
-                0,
-            ),
-        }
-        : {
-            min: Math.max(
-                -boundsProjectedMeters.top,
-                0,
-            ),
-            max: Math.max(
-                -boundsProjectedMeters.bottom,
-                0,
-            ),
-        };
-
-    if (visibleProjectedMagnitudes.max <= 0) return;
-
-    const logBase = Math.log(Math.max(
-        gridlineStepMeters,
-        Number.MIN_VALUE,
-    ));
-    const logFactor = Math.log(LOG_GRIDLINE_MAGNITUDE_FACTOR);
-    const exponentAtProjectedMagnitude = (projectedMagnitude: number) => (
-        (projectedMagnitude - logBase) / logFactor
-    );
-    const minProjectedMagnitude = Math.max(
-        visibleProjectedMagnitudes.min,
-        0,
-    );
-    const maxProjectedMagnitude = Math.min(
-        visibleProjectedMagnitudes.max,
-        MAX_LOG_PROJECTED_MAGNITUDE,
-    );
-
-    if (maxProjectedMagnitude <= 0) return;
-
-    const exponentStart = Math.max(
-        0,
-        Math.floor(exponentAtProjectedMagnitude(minProjectedMagnitude)) - 2,
-    );
-    const exponentEnd = Math.max(
-        exponentStart,
-        Math.ceil(exponentAtProjectedMagnitude(maxProjectedMagnitude)) + 2,
-    );
-    const exponentStep = Math.max(
-        1,
-        Math.ceil(LOG_GRIDLINE_MIN_GAP_PX / (
-            logFactor
-            * Math.max(
-                scalePxPerMeter,
-                Number.MIN_VALUE,
-            )
-        )),
-    );
-    const centerExponent = Math.max(
-        0,
-        Math.round(exponentAtProjectedMagnitude((
-            minProjectedMagnitude
-            + maxProjectedMagnitude
-        ) * 0.5)),
-    );
-    const exponents = new Set([
-        exponentStart,
-        centerExponent,
-        exponentEnd,
-    ]);
-    let exponentCount = 0;
-
-    for (
-        let exponent = exponentStart;
-        exponent <= exponentEnd && exponentCount < MAX_LOG_GRIDLINE_CANDIDATES_PER_SIGN;
-        exponent += exponentStep
-    ) {
-        exponents.add(exponent);
-        exponentCount += 1;
-    }
-
-    Array.from(exponents)
-        .sort((a, b) => a - b)
-        .forEach(exponent => {
-            const magnitudeLog = logBase + exponent * logFactor;
-            if (magnitudeLog > MAX_LOG_PROJECTED_MAGNITUDE) return;
-
-            const coordMeters = sign * Math.exp(magnitudeLog);
-            const projectedYMeters = projectViewportYMeters(
-                coordMeters,
-                true,
-            );
-
-            if (
-                projectedYMeters < boundsProjectedMeters.bottom
-                || boundsProjectedMeters.top <= projectedYMeters
-            ) {
-                return;
-            }
-
-            candidates.push({
-                coordMeters,
-                projectedYMeters,
-            });
-        });
+    return gridlines;
 };

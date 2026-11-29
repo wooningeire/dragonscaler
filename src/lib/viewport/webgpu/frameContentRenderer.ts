@@ -45,7 +45,6 @@ const drawGridlineLabels = ({
         quadIndex = gridQuadRenderer.drawTextureQuad(
             pass,
             quadIndex,
-            frame,
             {
                 x: 8,
                 y: gridline.offsetPx + 8,
@@ -85,7 +84,6 @@ const drawCharacterLabels = ({
         quadIndex = quadRenderer.drawTextureQuad(
             pass,
             quadIndex,
-            frame,
             characterLabelRectPx(
                 item,
                 texture,
@@ -244,7 +242,6 @@ export const drawCharacterImageQuads = ({
             dropShadowQuadIndex = dropShadowQuadRenderer.drawTextureQuad(
                 pass,
                 dropShadowQuadIndex,
-                frame,
                 dropShadowRectPx,
                 characterTextures[index],
                 withOpacity(CHARACTER_IMAGE_DROP_SHADOW_MULTIPLIER, item.opacity),
@@ -265,7 +262,6 @@ export const drawCharacterImageQuads = ({
             outlineQuadIndex = outlineQuadRenderer.drawTextureQuad(
                 pass,
                 outlineQuadIndex,
-                frame,
                 outlineRectPx,
                 characterTextures[index],
                 withOpacity(CHARACTER_IMAGE_OUTLINE_COLOR, item.opacity),
@@ -288,13 +284,13 @@ export const drawCharacterImageQuads = ({
         quadIndex = quadRenderer.drawTextureQuad(
             pass,
             quadIndex,
-            frame,
-            item.rectPx,
+            item.quadMeters,
             characterTextures[index],
             item.image === null
                 ? withOpacity(PLACEHOLDER_COLOR, item.opacity)
                 : withOpacity(IMAGE_TINT, item.opacity),
             {
+                worldSpace: true,
                 flipX: item.flippedHorizontally,
             },
         );

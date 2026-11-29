@@ -20,33 +20,3 @@ export const normalizeShoulderY = ({
 
     return shoulderY;
 };
-
-
-export const computeShoulderAltitudeMeters = ({
-    shoulderY,
-    groundY,
-    imageHeightMeters,
-}: {
-    shoulderY: number | null,
-    groundY: number,
-    imageHeightMeters: number,
-}) => {
-    const normalizedShoulderY = normalizeShoulderY({
-        shoulderY,
-        groundY,
-    });
-
-    if (
-        normalizedShoulderY === null
-        || !Number.isFinite(imageHeightMeters)
-        || imageHeightMeters <= 0
-    ) {
-        return null;
-    }
-
-    const altitudeMeters = (normalizedShoulderY - groundY) * imageHeightMeters;
-
-    return Number.isFinite(altitudeMeters) && altitudeMeters > 0
-        ? altitudeMeters
-        : null;
-};

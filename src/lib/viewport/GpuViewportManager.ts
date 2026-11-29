@@ -1,6 +1,9 @@
 import { onDestroy, onMount } from "svelte";
 import type { CharacterRenderFrame } from "./characterRenderModel";
 import {
+    CAMERA_UNIFORM_BYTE_COUNT,
+    CAMERA_UNIFORM_FLOAT_COUNT,
+    GPU_BUFFER_USAGE,
     LINE_VERTEX_FLOAT_COUNT,
     TRANSPARENT_CLEAR_COLOR,
 } from "./webgpu/constants";
@@ -39,6 +42,7 @@ export class GpuViewportManager {
     private readonly device: GPUDevice;
     private readonly context: GPUCanvasContext;
     private readonly format: GPUTextureFormat;
+    private readonly cameraBuffer: GPUBuffer;
     private readonly quadRenderer: GpuQuadPipelineManager;
     private readonly gridQuadRenderer: GpuQuadPipelineManager;
     private readonly outlineQuadRenderer: GpuQuadPipelineManager;
@@ -55,6 +59,7 @@ export class GpuViewportManager {
         device,
         format,
         context,
+        cameraBuffer,
         quadRenderer,
         gridQuadRenderer,
         outlineQuadRenderer,
@@ -67,6 +72,7 @@ export class GpuViewportManager {
         device: GPUDevice,
         format: GPUTextureFormat,
         context: GPUCanvasContext,
+        cameraBuffer: GPUBuffer,
         quadRenderer: GpuQuadPipelineManager,
         gridQuadRenderer: GpuQuadPipelineManager,
         outlineQuadRenderer: GpuQuadPipelineManager,
@@ -79,6 +85,7 @@ export class GpuViewportManager {
         this.device = device;
         this.format = format;
         this.context = context;
+        this.cameraBuffer = cameraBuffer;
         this.quadRenderer = quadRenderer;
         this.gridQuadRenderer = gridQuadRenderer;
         this.outlineQuadRenderer = outlineQuadRenderer;
@@ -119,29 +126,46 @@ export class GpuViewportManager {
                     device,
                     format,
                 );
+                const cameraBuffer = device.createBuffer({
+                    size: CAMERA_UNIFORM_BYTE_COUNT,
+                    usage: GPU_BUFFER_USAGE.uniform | GPU_BUFFER_USAGE.copyDst,
+                });
+                const cameraBindGroup = device.createBindGroup({
+                    layout: pipelines.cameraBindGroupLayout,
+                    entries: [{
+                        binding: 0,
+                        resource: {buffer: cameraBuffer},
+                    }],
+                });
                 const quadRenderer = new GpuQuadPipelineManager(
                     device,
                     pipelines.quadPipeline,
+                    cameraBindGroup,
                 );
                 const gridQuadRenderer = new GpuQuadPipelineManager(
                     device,
                     pipelines.gridQuadPipeline,
+                    cameraBindGroup,
                 );
                 const outlineQuadRenderer = new GpuQuadPipelineManager(
                     device,
                     pipelines.outlineQuadPipeline,
+                    cameraBindGroup,
                 );
                 const dropShadowQuadRenderer = new GpuQuadPipelineManager(
                     device,
                     pipelines.dropShadowQuadPipeline,
+                    cameraBindGroup,
                 );
                 const gridLineRenderer = new GpuLineRenderer(
                     device,
                     pipelines.gridLinePipeline,
+                    cameraBindGroup,
                 );
                 const lineRenderer = new GpuLineRenderer(
                     device,
                     pipelines.linePipeline,
+                    cameraBindGroup,
                 );
                 const textureResources = new GpuTextureResources(
                     device,
@@ -157,6 +181,7 @@ export class GpuViewportManager {
                     device,
                     format,
                     context,
+                    cameraBuffer,
                     quadRenderer,
                     gridQuadRenderer,
                     outlineQuadRenderer,
@@ -184,6 +209,7 @@ export class GpuViewportManager {
         this.outlineQuadRenderer?.destroy();
         this.dropShadowQuadRenderer?.destroy();
         this.textureResources?.destroy();
+        this.cameraBuffer.destroy();
         this.context?.unconfigure?.();
         this.device?.destroy();
         this.configuredWidthPx = 0;
@@ -241,6 +267,11 @@ export class GpuViewportManager {
                 ));
             }),
         );
+
+        const cameraUniforms = new Float32Array(CAMERA_UNIFORM_FLOAT_COUNT);
+        cameraUniforms.set(frame.viewProjMat, 0);
+        cameraUniforms.set(frame.screenToClipMat, 16);
+        this.device.queue.writeBuffer(this.cameraBuffer, 0, cameraUniforms);
 
         const gridLineVertices = buildGridLineVertices(frame);
         const characterLineVertices = buildCharacterLineVertices(frame);

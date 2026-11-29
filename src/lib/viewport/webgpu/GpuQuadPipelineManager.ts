@@ -1,4 +1,4 @@
-import type { CharacterRenderFrame, RectPx } from "../characterRenderModel";
+import type { Rect } from "../characterRenderModel";
 import {
     GPU_BUFFER_USAGE,
     QUAD_UNIFORM_BYTE_COUNT,
@@ -34,6 +34,7 @@ export class GpuQuadPipelineManager {
     constructor(
         private readonly device: GPUDevice,
         private readonly pipeline: GPURenderPipeline,
+        private readonly cameraBindGroup: GPUBindGroup,
     ) {}
 
     destroy() {
@@ -45,16 +46,14 @@ export class GpuQuadPipelineManager {
     drawTextureQuad(
         pass: GPURenderPassEncoder,
         quadIndex: number,
-        frame: CharacterRenderFrame,
-        rectPx: RectPx,
+        rect: Rect,
         texture: TextureResource,
         tint: ColorRgba,
         options: QuadDrawOptions = {},
     ) {
         const uniform = this.writeQuadUniform(
             quadIndex,
-            frame,
-            rectPx,
+            rect,
             tint,
             options,
         );
@@ -62,14 +61,14 @@ export class GpuQuadPipelineManager {
         pass.setPipeline(this.pipeline);
         pass.setBindGroup(0, uniform.bindGroup);
         pass.setBindGroup(1, texture.bindGroup);
+        pass.setBindGroup(2, this.cameraBindGroup);
         pass.draw(QUAD_VERTEX_COUNT);
         return quadIndex + 1;
     }
 
     private writeQuadUniform(
         index: number,
-        frame: CharacterRenderFrame,
-        rectPx: RectPx,
+        rect: Rect,
         tint: ColorRgba,
         options: QuadDrawOptions,
     ) {
@@ -77,12 +76,11 @@ export class GpuQuadPipelineManager {
         const data = new Float32Array(QUAD_UNIFORM_FLOAT_COUNT);
         const uvTransform = options.uvTransform
             ?? defaultUvTransform(options.flipX ?? false);
-        data[0] = frame.widthPx;
-        data[1] = frame.heightPx;
-        data[4] = rectPx.x;
-        data[5] = rectPx.y;
-        data[6] = rectPx.width;
-        data[7] = rectPx.height;
+        data[0] = options.worldSpace ? 1 : 0;
+        data[4] = rect.x;
+        data[5] = rect.y;
+        data[6] = rect.width;
+        data[7] = rect.height;
         data[8] = tint[0];
         data[9] = tint[1];
         data[10] = tint[2];

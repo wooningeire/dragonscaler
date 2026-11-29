@@ -1,16 +1,9 @@
 import { Character } from "./Character.svelte";
 import type { IdentitySummary } from "./Identity";
-import { characterViewportWidthForProjection } from "./viewportProjection";
-
-type CharacterSpacingInput = Pick<
-    Character,
-    "anchor" | "aspect" | "scaleFac" | "shoulderY"
->;
 
 export const computeCharacterPositionsX = (
-    characters: CharacterSpacingInput[],
+    characters: Pick<Character, "viewportWidth">[],
     spacingFac: number,
-    logPerspective = false,
 ) => {
     const positions: number[] = [];
     let currentRightEdgeX = 0;
@@ -19,10 +12,7 @@ export const computeCharacterPositionsX = (
         index,
         character,
     ] of characters.entries()) {
-        const characterWidth = characterViewportWidthForProjection(
-            character,
-            logPerspective,
-        );
+        const characterWidth = character.viewportWidth;
 
         if (index > 0) {
             currentRightEdgeX += characterWidth * spacingFac;
@@ -56,7 +46,6 @@ export class CharacterManager {
     positionsX = $derived.by(() => computeCharacterPositionsX(
         this.displayCharacters,
         this.spacingFac,
-        this.logPerspective,
     ));
     
     addCharacter = (character: Character) => {

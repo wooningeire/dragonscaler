@@ -1,5 +1,8 @@
 import type { ColorRgba } from "./types";
 
+export const CAMERA_UNIFORM_FLOAT_COUNT = 32;
+export const CAMERA_UNIFORM_BYTE_COUNT = CAMERA_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT;
+
 export const QUAD_VERTEX_COUNT = 6;
 export const QUAD_UNIFORM_FLOAT_COUNT = 20;
 export const QUAD_UNIFORM_BYTE_COUNT = QUAD_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT;

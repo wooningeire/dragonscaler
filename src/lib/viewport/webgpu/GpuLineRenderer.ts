@@ -9,6 +9,7 @@ export class WebGpuLineRenderer {
     constructor(
         private readonly device: GPUDevice,
         private readonly pipeline: GPURenderPipeline,
+        private readonly cameraBindGroup: GPUBindGroup,
     ) {}
 
     destroy() {
@@ -47,6 +48,7 @@ export class WebGpuLineRenderer {
         if (this.buffer === null || range.vertexCount === 0) return;
 
         pass.setPipeline(this.pipeline);
+        pass.setBindGroup(0, this.cameraBindGroup);
         pass.setVertexBuffer(0, this.buffer);
         pass.draw(
             range.vertexCount,

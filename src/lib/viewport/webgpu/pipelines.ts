@@ -6,6 +6,7 @@ import lineShaderCode from "./shaders/line.wgsl?raw";
 import quadShaderCode from "./shaders/quad.wgsl?raw";
 
 export type WebGpuPipelines = {
+    cameraBindGroupLayout: GPUBindGroupLayout,
     quadPipeline: GPURenderPipeline,
     gridQuadPipeline: GPURenderPipeline,
     outlineQuadPipeline: GPURenderPipeline,
@@ -99,16 +100,20 @@ const createLinePipeline = ({
     device,
     format,
     module,
+    cameraBindGroupLayout,
     fragmentEntryPoint,
     blend,
 }: {
     device: GPUDevice,
     format: GPUTextureFormat,
     module: GPUShaderModule,
+    cameraBindGroupLayout: GPUBindGroupLayout,
     fragmentEntryPoint: string,
     blend: GPUBlendState,
 }) => device.createRenderPipeline({
-    layout: "auto",
+    layout: device.createPipelineLayout({
+        bindGroupLayouts: [cameraBindGroupLayout],
+    }),
     vertex: {
         module,
         entryPoint: "vertex",
@@ -149,6 +154,17 @@ export const createWebGpuPipelines = (
     device: GPUDevice,
     format: GPUTextureFormat,
 ): WebGpuPipelines => {
+    const cameraBindGroupLayout = device.createBindGroupLayout({
+        entries: [
+            {
+                binding: 0,
+                visibility: GPU_SHADER_STAGE.vertex,
+                buffer: {
+                    type: "uniform",
+                },
+            },
+        ],
+    });
     const quadBindGroupLayout = device.createBindGroupLayout({
         entries: [
             {
@@ -189,9 +205,11 @@ export const createWebGpuPipelines = (
     const quadBindGroupLayouts = [
         quadBindGroupLayout,
         textureBindGroupLayout,
+        cameraBindGroupLayout,
     ];
 
     return {
+        cameraBindGroupLayout,
         quadPipeline: createQuadPipeline({
             device,
             format,
@@ -228,6 +246,7 @@ export const createWebGpuPipelines = (
             device,
             format,
             module: lineModule,
+            cameraBindGroupLayout,
             fragmentEntryPoint: "multiplyFragment",
             blend: alphaMultiplyBlend,
         }),
@@ -235,6 +254,7 @@ export const createWebGpuPipelines = (
             device,
             format,
             module: lineModule,
+            cameraBindGroupLayout,
             fragmentEntryPoint: "fragment",
             blend: alphaBlend,
         }),

@@ -1,11 +1,12 @@
+import { vec2d } from "wgpu-matrix";
 import type {
     CharacterMeasurementRenderItem,
     CharacterRenderFrame,
     CharacterRenderItem,
     RectPx,
 } from "../characterRenderModel";
-import type { Point } from "#lib/character/measurement/Point";
-import { sampleBaselinePath } from "#lib/character/measurement/baselineGeometry";
+import type { Point } from "../../character/measurement/Point";
+import { sampleBaselinePath } from "../../character/measurement/baselineGeometry";
 import {
     BASELINE_BLACK_COLOR,
     BASELINE_WHITE_COLOR,
@@ -33,7 +34,6 @@ export const buildGridLineVertices = (frame: CharacterRenderFrame) => {
         if (gridline.orientation === "x") {
             appendRect(
                 vertices,
-                frame,
                 {
                     x: gridline.offsetPx - weightPx * 0.5,
                     y: 0,
@@ -45,7 +45,6 @@ export const buildGridLineVertices = (frame: CharacterRenderFrame) => {
         } else {
             appendRect(
                 vertices,
-                frame,
                 {
                     x: 0,
                     y: gridline.offsetPx - weightPx * 0.5,
@@ -76,7 +75,6 @@ export const buildCharacterLineVertices = (frame: CharacterRenderFrame) => {
 
             appendMeasurementStroke(
                 vertices,
-                frame,
                 item,
                 measurement,
                 item.rectPx.height * 0.01,
@@ -84,7 +82,6 @@ export const buildCharacterLineVertices = (frame: CharacterRenderFrame) => {
             );
             appendMeasurementStroke(
                 vertices,
-                frame,
                 item,
                 measurement,
                 item.rectPx.height * 0.003,
@@ -95,14 +92,13 @@ export const buildCharacterLineVertices = (frame: CharacterRenderFrame) => {
         if (item.shoulderY !== null) {
             appendShoulderGuide(
                 vertices,
-                frame,
                 item,
                 item.shoulderY,
             );
         }
 
         if (item.editing) {
-            appendAnchorControl(vertices, frame, item);
+            appendAnchorControl(vertices, item);
         }
     }
 
@@ -111,7 +107,6 @@ export const buildCharacterLineVertices = (frame: CharacterRenderFrame) => {
 
 const appendMeasurementStroke = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     item: CharacterRenderItem,
     measurement: CharacterMeasurementRenderItem,
     thicknessPx: number,
@@ -120,11 +115,10 @@ const appendMeasurementStroke = (
     const points = sampleBaselinePath(measurement.points);
 
     for (let index = 1; index < points.length; index++) {
-        const start = baselinePointToScreenPx(item, points[index - 1]);
-        const end = baselinePointToScreenPx(item, points[index]);
+        const start = imagePointToScreenPx(item, points[index - 1].x, points[index - 1].y);
+        const end = imagePointToScreenPx(item, points[index].x, points[index].y);
         appendLineSegment(
             vertices,
-            frame,
             start,
             end,
             thicknessPx,
@@ -135,23 +129,14 @@ const appendMeasurementStroke = (
 
 const appendShoulderGuide = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     item: CharacterRenderItem,
     shoulderY: number,
 ) => {
-    const y = item.rectPx.y + (1 - shoulderY) * item.rectPx.height;
-    const start = {
-        x: item.rectPx.x,
-        y,
-    };
-    const end = {
-        x: item.rectPx.x + item.rectPx.width,
-        y,
-    };
+    const start = imagePointToScreenPx(item, 0, shoulderY);
+    const end = imagePointToScreenPx(item, item.aspect, shoulderY);
 
     appendLineSegment(
         vertices,
-        frame,
         start,
         end,
         item.rectPx.height * 0.01,
@@ -162,7 +147,6 @@ const appendShoulderGuide = (
     );
     appendLineSegment(
         vertices,
-        frame,
         start,
         end,
         item.rectPx.height * 0.003,
@@ -175,14 +159,16 @@ const appendShoulderGuide = (
 
 const appendAnchorControl = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     item: CharacterRenderItem,
 ) => {
-    const anchor = characterAnchorToScreenPx(item);
+    const anchor = imagePointToScreenPx(
+        item,
+        item.character.anchor.x * item.aspect,
+        item.character.anchor.y,
+    );
 
     appendRect(
         vertices,
-        frame,
         {
             x: anchor.x - 6,
             y: anchor.y - 6,
@@ -193,7 +179,6 @@ const appendAnchorControl = (
     );
     appendRect(
         vertices,
-        frame,
         {
             x: anchor.x - 4,
             y: anchor.y - 4,
@@ -204,22 +189,13 @@ const appendAnchorControl = (
     );
 };
 
-const characterAnchorToScreenPx = (item: CharacterRenderItem): Point => ({
-    x: item.rectPx.x + item.character.anchor.x * item.rectPx.width,
-    y: item.rectPx.y + (1 - item.character.anchor.y) * item.rectPx.height,
-});
-
-const baselinePointToScreenPx = (
-    item: CharacterRenderItem,
-    point: Point,
-): Point => ({
-    x: item.rectPx.x + point.x / item.aspect * item.rectPx.width,
-    y: item.rectPx.y + (1 - point.y) * item.rectPx.height,
-});
+const imagePointToScreenPx = (item: CharacterRenderItem, imageX: number, imageY: number): Point => {
+    const [x, y] = vec2d.transformMat4([imageX, imageY], item.imageToScreenMat);
+    return {x, y};
+};
 
 const appendLineSegment = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     start: Point,
     end: Point,
     thicknessPx: number,
@@ -239,7 +215,6 @@ const appendLineSegment = (
 
     appendTriangleQuad(
         vertices,
-        frame,
         p0,
         p1,
         p2,
@@ -250,7 +225,6 @@ const appendLineSegment = (
 
 const appendRect = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     rect: RectPx,
     color: ColorRgba,
 ) => {
@@ -261,7 +235,6 @@ const appendRect = (
 
     appendTriangleQuad(
         vertices,
-        frame,
         p0,
         p1,
         p2,
@@ -272,30 +245,28 @@ const appendRect = (
 
 const appendTriangleQuad = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     p0: Point,
     p1: Point,
     p2: Point,
     p3: Point,
     color: ColorRgba,
 ) => {
-    appendLineVertex(vertices, frame, p0, color);
-    appendLineVertex(vertices, frame, p1, color);
-    appendLineVertex(vertices, frame, p2, color);
-    appendLineVertex(vertices, frame, p2, color);
-    appendLineVertex(vertices, frame, p1, color);
-    appendLineVertex(vertices, frame, p3, color);
+    appendLineVertex(vertices, p0, color);
+    appendLineVertex(vertices, p1, color);
+    appendLineVertex(vertices, p2, color);
+    appendLineVertex(vertices, p2, color);
+    appendLineVertex(vertices, p1, color);
+    appendLineVertex(vertices, p3, color);
 };
 
 const appendLineVertex = (
     vertices: number[],
-    frame: CharacterRenderFrame,
     point: Point,
     color: ColorRgba,
 ) => {
     vertices.push(
-        point.x / frame.widthPx * 2 - 1,
-        1 - point.y / frame.heightPx * 2,
+        point.x,
+        point.y,
         color[0],
         color[1],
         color[2],

@@ -1,95 +1,30 @@
 import { CharacterManager } from "./character/CharacterManager.svelte";
 import { DatabaseStore } from "./pb/DatabaseStore.svelte";
-import { Camera2d } from "./viewport/Camera2d.svelte"
-import type { Character } from "./character/Character.svelte";
-import {
-    characterProjectionMetrics,
-    unprojectViewportYMeters,
-} from "./character/viewportProjection";
+import { Camera } from "./viewport/Camera.svelte";
+import { CameraOrbit } from "./viewport/CameraOrbit.svelte";
 
 
 const FOCUS_PADDING_FAC = 1.5;
 
-type ViewportDimsPx = {
-    width: number,
-    height: number,
-};
-
-type ViewportInsetsPx = {
-    top: number,
-    right: number,
-    bottom: number,
-    left: number,
-};
-
-export type CenteredCameraPosition = {
-    x: number,
-    y: number,
-    scalePxPerMeter: number,
-};
-
-export const centeredCameraPositionForCharacter = ({
-    character,
-    positionX,
-    viewportDimsPx,
-    viewportInsetsPx,
-    logPerspective = false,
-}: {
-    character: Character,
-    positionX: number,
-    viewportDimsPx: ViewportDimsPx,
-    viewportInsetsPx: ViewportInsetsPx,
-    logPerspective?: boolean,
-}): CenteredCameraPosition => {
-    const projectionMetrics = characterProjectionMetrics(
-        character,
-        logPerspective,
-    );
-    const widthMeters = projectionMetrics.width;
-    const displayHeightMeters = projectionMetrics.height;
-    const centerXMeters = widthMeters * 0.5;
-    const centerProjectedYMeters = (0.5 - character.anchor.y) * displayHeightMeters;
-    const focusWidthPx = Math.max(
-        1,
-        viewportDimsPx.width - viewportInsetsPx.left - viewportInsetsPx.right,
-    );
-    const focusHeightPx = Math.max(
-        1,
-        viewportDimsPx.height - viewportInsetsPx.top - viewportInsetsPx.bottom,
-    );
-    const focusOffsetPx = {
-        x: (viewportInsetsPx.left - viewportInsetsPx.right) * 0.5,
-        y: (viewportInsetsPx.top - viewportInsetsPx.bottom) * 0.5,
-    };
-    const requiredWidthMeters = Math.max(
-        0.001,
-        widthMeters,
-    );
-    const requiredHeightMeters = Math.max(
-        0.001,
-        displayHeightMeters,
-    );
-    const scalePxPerMeter = Math.min(
-        focusHeightPx / (requiredHeightMeters * FOCUS_PADDING_FAC),
-        focusWidthPx / (requiredWidthMeters * FOCUS_PADDING_FAC),
-    );
-
-    return {
-        x: positionX + centerXMeters - focusOffsetPx.x / scalePxPerMeter,
-        y: unprojectViewportYMeters(
-            centerProjectedYMeters + focusOffsetPx.y / scalePxPerMeter,
-            logPerspective,
-        ),
-        scalePxPerMeter,
-    };
-};
-
 export class Store {
     readonly characterManager = new CharacterManager();
     readonly databaseStore = new DatabaseStore();
-    readonly camera = new Camera2d();
+    private readonly viewportDimsPx = $state({width: 0, height: 0});
+    readonly viewportInsetsPx = $state({
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+    });
+    readonly focusOffsetPx = $derived({
+        x: (this.viewportInsetsPx.left - this.viewportInsetsPx.right) * 0.5,
+        y: (this.viewportInsetsPx.top - this.viewportInsetsPx.bottom) * 0.5,
+    });
 
-    gridlinesOnTop = $state(false);
+    readonly cameraOrbit = new CameraOrbit(() => this.viewportDimsPx.height);
+    readonly camera = new Camera(this.cameraOrbit, this.viewportDimsPx);
+
+    gridlinesOnTop = $state(true);
     
     async loadCharacters() {
         this.characterManager.characters = await this.databaseStore.loadCharacterData();
@@ -100,13 +35,26 @@ export class Store {
     }
 
     centeredCameraPosition(index: number) {
-        return centeredCameraPositionForCharacter({
-            character: this.characterManager.displayCharacters[index],
-            positionX: this.characterManager.positionsX[index],
-            viewportDimsPx: this.camera.viewportDimsPx,
-            viewportInsetsPx: this.camera.viewportInsetsPx,
-            logPerspective: this.characterManager.logPerspective,
-        });
+        const character = this.characterManager.displayCharacters[index];
+        const {viewportWidth: width, scaleFac: height} = character;
+        const {top, right, bottom, left} = this.viewportInsetsPx;
+        const focusWidthPx = Math.max(1, this.viewportDimsPx.width - left - right);
+        const focusHeightPx = Math.max(1, this.viewportDimsPx.height - top - bottom);
+        const scalePxPerMeter = Math.min(
+            focusHeightPx / (Math.max(0.001, height) * FOCUS_PADDING_FAC),
+            focusWidthPx / (Math.max(0.001, width) * FOCUS_PADDING_FAC),
+        );
+        const [offsetX, offsetY] = this.camera.screenOffsetToWorld(
+            this.focusOffsetPx.x,
+            this.focusOffsetPx.y,
+            scalePxPerMeter,
+        );
+
+        return {
+            x: this.characterManager.positionsX[index] + width * 0.5 - offsetX,
+            y: (0.5 - character.anchor.y) * height - offsetY,
+            scalePxPerMeter,
+        };
     }
 }
 

@@ -34,7 +34,7 @@ user-select: none;`,
 let bottomDockHeightPx = $state(0);
 
 $effect(() => {
-    store.camera.viewportInsetsPx.bottom = bottomDockHeightPx;
+    store.viewportInsetsPx.bottom = bottomDockHeightPx;
 });
 </script>
 

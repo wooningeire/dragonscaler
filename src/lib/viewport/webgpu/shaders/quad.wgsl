@@ -1,7 +1,11 @@
+struct Camera {
+    viewProj: mat4x4f,
+    screenToClip: mat4x4f,
+};
+
 struct QuadParams {
-    canvasSizePx: vec2f,
-    _padding0: vec2f,
-    rectPx: vec4f,
+    worldSpace: f32,
+    rect: vec4f,
     tint: vec4f,
     uvTransform: vec4f,
     effect: vec4f,
@@ -16,6 +20,7 @@ struct VertexOutput {
 @group(0) @binding(0) var<uniform> params: QuadParams;
 @group(1) @binding(0) var textureSampler: sampler;
 @group(1) @binding(1) var textureSource: texture_2d<f32>;
+@group(2) @binding(0) var<uniform> camera: Camera;
 
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
@@ -29,14 +34,14 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
     );
 
     let uv = quad[vertexIndex];
-    let positionPx = params.rectPx.xy + uv * params.rectPx.zw;
-    let clipPosition = vec2f(
-        positionPx.x / params.canvasSizePx.x * 2 - 1,
-        1 - positionPx.y / params.canvasSizePx.y * 2,
-    );
+    let position = vec4f(params.rect.xy + uv * params.rect.zw, 0, 1);
 
     var output: VertexOutput;
-    output.position = vec4f(clipPosition, 0, 1);
+    if (params.worldSpace != 0) {
+        output.position = camera.viewProj * position;
+    } else {
+        output.position = camera.screenToClip * position;
+    }
     output.uv = uv * params.uvTransform.xy + params.uvTransform.zw;
     output.tint = params.tint;
     return output;
