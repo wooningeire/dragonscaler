@@ -1,53 +1,70 @@
 import type { CharacterRenderFrame } from "../characterRenderModel";
-import {
-    CHARACTER_IMAGE_DROP_SHADOW_MULTIPLIER,
-    CHARACTER_IMAGE_DROP_SHADOW_OFFSET_X_PX,
-    CHARACTER_IMAGE_DROP_SHADOW_OFFSET_Y_PX,
-    CHARACTER_IMAGE_DROP_SHADOW_RADIUS_PX,
-    CHARACTER_IMAGE_OUTLINE_COLOR,
-    CHARACTER_IMAGE_OUTLINE_RADIUS_PX,
-    IMAGE_TINT,
-    PLACEHOLDER_COLOR,
-} from "./constants";
-import {
-    characterImageEffectRectPx,
-    characterImageEffectUvTransform,
-} from "./imageShadow";
+import { IMAGE_TINT, PLACEHOLDER_COLOR } from "./constants";
 import type { WebGpuLineRenderer } from "./GpuLineRenderer";
-import { characterLabelRectPx } from "./nameplateLayout";
 import type { GpuQuadPipelineManager } from "./GpuQuadPipelineManager";
-import type {
-    LineVertexRange,
-    TextureResource,
-} from "./types";
+import type { LineVertexRange, TextureResource } from "./types";
 import { withOpacity } from "./utils";
 
-const drawGridlineLabels = ({
+export const drawCharacterImageQuads = ({
     pass,
     frame,
-    gridLabelTextures,
-    gridQuadRenderer,
-    quadIndex,
+    characterTextures,
+    quadRenderer,
 }: {
     pass: GPURenderPassEncoder,
     frame: CharacterRenderFrame,
-    gridLabelTextures: TextureResource[],
-    gridQuadRenderer: GpuQuadPipelineManager,
-    quadIndex: number,
+    characterTextures: TextureResource[],
+    quadRenderer: GpuQuadPipelineManager,
 }) => {
-    let gridLabelIndex = 0;
-
-    for (const gridline of frame.gridlines) {
-        if (gridline.orientation !== "y" || gridline.weight === "light") continue;
-
-        const texture = gridLabelTextures[gridLabelIndex];
-        gridLabelIndex += 1;
-        quadIndex = gridQuadRenderer.drawTextureQuad(
+    for (const [index, item] of frame.items.entries()) {
+        quadRenderer.drawTextureQuad(
             pass,
-            quadIndex,
+            index,
+            item.quadMeters,
+            characterTextures[index],
+            withOpacity(item.image === null ? PLACEHOLDER_COLOR : IMAGE_TINT, item.opacity),
+            {
+                worldSpace: true,
+                flipX: item.flippedHorizontally,
+            },
+        );
+    }
+};
+
+export const drawFrameContent = ({
+    pass,
+    frame,
+    characterTextures,
+    gridLabels,
+    quadRenderer,
+    gridQuadRenderer,
+    gridLineRenderer,
+    anchorRenderer,
+    gridLineRange,
+    anchorRange,
+}: {
+    pass: GPURenderPassEncoder,
+    frame: CharacterRenderFrame,
+    characterTextures: TextureResource[],
+    gridLabels: {offsetPx: number, texture: TextureResource}[],
+    quadRenderer: GpuQuadPipelineManager,
+    gridQuadRenderer: GpuQuadPipelineManager,
+    gridLineRenderer: WebGpuLineRenderer,
+    anchorRenderer: WebGpuLineRenderer,
+    gridLineRange: LineVertexRange,
+    anchorRange: LineVertexRange,
+}) => {
+    drawCharacterImageQuads({pass, frame, characterTextures, quadRenderer});
+    anchorRenderer.drawRange(pass, anchorRange);
+
+    gridLineRenderer.drawRange(pass, gridLineRange);
+    for (const [index, {offsetPx, texture}] of gridLabels.entries()) {
+        gridQuadRenderer.drawTextureQuad(
+            pass,
+            index,
             {
                 x: 8,
-                y: gridline.offsetPx + 8,
+                y: offsetPx + 8,
                 width: texture.widthPx,
                 height: texture.heightPx,
             },
@@ -55,250 +72,4 @@ const drawGridlineLabels = ({
             IMAGE_TINT,
         );
     }
-
-    return quadIndex;
-};
-
-const drawCharacterLabels = ({
-    pass,
-    frame,
-    characterLabelTextures,
-    quadRenderer,
-    pixelRatio,
-    quadIndex,
-}: {
-    pass: GPURenderPassEncoder,
-    frame: CharacterRenderFrame,
-    characterLabelTextures: (TextureResource | null)[],
-    quadRenderer: GpuQuadPipelineManager,
-    pixelRatio: number,
-    quadIndex: number,
-}) => {
-    for (let index = 0; index < frame.items.length; index++) {
-        const item = frame.items[index];
-        if (item.labelOpacity < 0.02) continue;
-
-        const texture = characterLabelTextures[index];
-        if (texture === null) continue;
-
-        quadIndex = quadRenderer.drawTextureQuad(
-            pass,
-            quadIndex,
-            characterLabelRectPx(
-                item,
-                texture,
-                pixelRatio,
-            ),
-            texture,
-            withOpacity(IMAGE_TINT, item.labelOpacity),
-        );
-    }
-
-    return quadIndex;
-};
-
-export const drawFrameContent = ({
-    pass,
-    frame,
-    characterTextures,
-    gridLabelTextures,
-    characterLabelTextures,
-    quadRenderer,
-    gridQuadRenderer,
-    outlineQuadRenderer,
-    dropShadowQuadRenderer,
-    gridLineRenderer,
-    lineRenderer,
-    gridLineRange,
-    characterLineRange,
-    pixelRatio,
-    quadIndex,
-    outlineQuadIndex,
-    dropShadowQuadIndex,
-}: {
-    pass: GPURenderPassEncoder,
-    frame: CharacterRenderFrame,
-    characterTextures: TextureResource[],
-    gridLabelTextures: TextureResource[],
-    characterLabelTextures: (TextureResource | null)[],
-    quadRenderer: GpuQuadPipelineManager,
-    gridQuadRenderer: GpuQuadPipelineManager,
-    outlineQuadRenderer: GpuQuadPipelineManager,
-    dropShadowQuadRenderer: GpuQuadPipelineManager,
-    gridLineRenderer: WebGpuLineRenderer,
-    lineRenderer: WebGpuLineRenderer,
-    gridLineRange: LineVertexRange,
-    characterLineRange: LineVertexRange,
-    pixelRatio: number,
-    quadIndex: number,
-    outlineQuadIndex: number,
-    dropShadowQuadIndex: number,
-}): {
-    quadIndex: number,
-    outlineQuadIndex: number,
-    dropShadowQuadIndex: number,
-} => {
-    const drawGridlines = () => {
-        gridLineRenderer.drawRange(
-            pass,
-            gridLineRange,
-        );
-        quadIndex = drawGridlineLabels({
-            pass,
-            frame,
-            gridLabelTextures,
-            gridQuadRenderer,
-            quadIndex,
-        });
-    };
-
-    if (!frame.gridlinesOnTop) {
-        drawGridlines();
-    }
-
-    ({
-        quadIndex,
-        outlineQuadIndex,
-        dropShadowQuadIndex,
-    } = drawCharacterImageQuads({
-        pass,
-        frame,
-        characterTextures,
-        quadRenderer,
-        outlineQuadRenderer,
-        dropShadowQuadRenderer,
-        quadIndex,
-        outlineQuadIndex,
-        dropShadowQuadIndex,
-    }));
-
-    if (frame.gridlinesOnTop) {
-        drawGridlines();
-    }
-
-    lineRenderer.drawRange(
-        pass,
-        characterLineRange,
-    );
-    quadIndex = drawCharacterLabels({
-        pass,
-        frame,
-        characterLabelTextures,
-        quadRenderer,
-        pixelRatio,
-        quadIndex,
-    });
-
-    return {
-        quadIndex,
-        outlineQuadIndex,
-        dropShadowQuadIndex,
-    };
-};
-
-export const drawCharacterImageQuads = ({
-    pass,
-    frame,
-    characterTextures,
-    quadRenderer,
-    outlineQuadRenderer,
-    dropShadowQuadRenderer,
-    quadIndex,
-    outlineQuadIndex,
-    dropShadowQuadIndex,
-}: {
-    pass: GPURenderPassEncoder,
-    frame: CharacterRenderFrame,
-    characterTextures: TextureResource[],
-    quadRenderer: GpuQuadPipelineManager,
-    outlineQuadRenderer: GpuQuadPipelineManager,
-    dropShadowQuadRenderer: GpuQuadPipelineManager,
-    quadIndex: number,
-    outlineQuadIndex: number,
-    dropShadowQuadIndex: number,
-}): {
-    quadIndex: number,
-    outlineQuadIndex: number,
-    dropShadowQuadIndex: number,
-} => {
-    for (let index = 0; index < frame.items.length; index++) {
-        const item = frame.items[index];
-
-        if (item.image !== null) {
-            const outlineRectPx = characterImageEffectRectPx(
-                item.rectPx,
-                CHARACTER_IMAGE_OUTLINE_RADIUS_PX,
-            );
-            const dropShadowOffsetPx = {
-                x: CHARACTER_IMAGE_DROP_SHADOW_OFFSET_X_PX,
-                y: CHARACTER_IMAGE_DROP_SHADOW_OFFSET_Y_PX,
-            };
-            const dropShadowRectPx = characterImageEffectRectPx(
-                item.rectPx,
-                CHARACTER_IMAGE_DROP_SHADOW_RADIUS_PX,
-                dropShadowOffsetPx,
-            );
-
-            dropShadowQuadIndex = dropShadowQuadRenderer.drawTextureQuad(
-                pass,
-                dropShadowQuadIndex,
-                dropShadowRectPx,
-                characterTextures[index],
-                withOpacity(CHARACTER_IMAGE_DROP_SHADOW_MULTIPLIER, item.opacity),
-                {
-                    effect: [
-                        CHARACTER_IMAGE_DROP_SHADOW_RADIUS_PX,
-                        dropShadowOffsetPx.x,
-                        dropShadowOffsetPx.y,
-                        0,
-                    ],
-                    uvTransform: characterImageEffectUvTransform(
-                        item.rectPx,
-                        dropShadowRectPx,
-                        item.flippedHorizontally,
-                    ),
-                },
-            );
-            outlineQuadIndex = outlineQuadRenderer.drawTextureQuad(
-                pass,
-                outlineQuadIndex,
-                outlineRectPx,
-                characterTextures[index],
-                withOpacity(CHARACTER_IMAGE_OUTLINE_COLOR, item.opacity),
-                {
-                    effect: [
-                        CHARACTER_IMAGE_OUTLINE_RADIUS_PX,
-                        0,
-                        0,
-                        0,
-                    ],
-                    uvTransform: characterImageEffectUvTransform(
-                        item.rectPx,
-                        outlineRectPx,
-                        item.flippedHorizontally,
-                    ),
-                },
-            );
-        }
-
-        quadIndex = quadRenderer.drawTextureQuad(
-            pass,
-            quadIndex,
-            item.quadMeters,
-            characterTextures[index],
-            item.image === null
-                ? withOpacity(PLACEHOLDER_COLOR, item.opacity)
-                : withOpacity(IMAGE_TINT, item.opacity),
-            {
-                worldSpace: true,
-                flipX: item.flippedHorizontally,
-            },
-        );
-    }
-
-    return {
-        quadIndex,
-        outlineQuadIndex,
-        dropShadowQuadIndex,
-    };
 };

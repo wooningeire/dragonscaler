@@ -9,8 +9,6 @@ export type WebGpuPipelines = {
     cameraBindGroupLayout: GPUBindGroupLayout,
     quadPipeline: GPURenderPipeline,
     gridQuadPipeline: GPURenderPipeline,
-    outlineQuadPipeline: GPURenderPipeline,
-    dropShadowQuadPipeline: GPURenderPipeline,
     gridLinePipeline: GPURenderPipeline,
     linePipeline: GPURenderPipeline,
 };
@@ -23,28 +21,6 @@ const alphaBlend: GPUBlendState = {
     alpha: {
         srcFactor: "one",
         dstFactor: "one-minus-src-alpha",
-    },
-};
-
-const additiveBlend: GPUBlendState = {
-    color: {
-        srcFactor: "src-alpha",
-        dstFactor: "one",
-    },
-    alpha: {
-        srcFactor: "one",
-        dstFactor: "one-minus-src-alpha",
-    },
-};
-
-const multiplicativeBlend: GPUBlendState = {
-    color: {
-        srcFactor: "dst",
-        dstFactor: "zero",
-    },
-    alpha: {
-        srcFactor: "zero",
-        dstFactor: "one",
     },
 };
 
@@ -169,9 +145,7 @@ export const createWebGpuPipelines = (
         entries: [
             {
                 binding: 0,
-                visibility:
-                    GPU_SHADER_STAGE.vertex
-                    | GPU_SHADER_STAGE.fragment,
+                visibility: GPU_SHADER_STAGE.vertex,
                 buffer: {
                     type: "uniform",
                 },
@@ -225,22 +199,6 @@ export const createWebGpuPipelines = (
             bindGroupLayouts: quadBindGroupLayouts,
             fragmentEntryPoint: "multiplyFragment",
             blend: alphaMultiplyBlend,
-        }),
-        outlineQuadPipeline: createQuadPipeline({
-            device,
-            format,
-            module: quadModule,
-            bindGroupLayouts: quadBindGroupLayouts,
-            fragmentEntryPoint: "outlineFragment",
-            blend: additiveBlend,
-        }),
-        dropShadowQuadPipeline: createQuadPipeline({
-            device,
-            format,
-            module: quadModule,
-            bindGroupLayouts: quadBindGroupLayouts,
-            fragmentEntryPoint: "dropShadowFragment",
-            blend: multiplicativeBlend,
         }),
         gridLinePipeline: createLinePipeline({
             device,

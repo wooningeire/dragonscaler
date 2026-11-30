@@ -9,16 +9,11 @@ import type {
     TextureResource,
 } from "./types";
 
-type TextureCacheEntry = {
-    promise: Promise<TextureResource>,
-};
-
 const TEXT_TEXTURE_CACHE_LIMIT = 256;
 
 export class WebGpuTextureResources {
     private imageTextureCache = new WeakMap<CharacterImage, Promise<TextureResource>>();
-    private readonly textTextureCache = new Map<string, TextureCacheEntry>();
-    private readonly avatarBitmapCache = new Map<string, Promise<ImageBitmap | null>>();
+    private readonly textTextureCache = new Map<string, TextureResource>();
     private readonly textures = new Set<GPUTexture>();
     private readonly placeholderTexture: TextureResource;
     private destroyed = false;
@@ -38,12 +33,6 @@ export class WebGpuTextureResources {
         this.destroyed = true;
         this.imageTextureCache = new WeakMap();
         this.textTextureCache.clear();
-
-        for (const avatarBitmapPromise of this.avatarBitmapCache.values()) {
-            void avatarBitmapPromise.then(bitmap => bitmap?.close());
-        }
-
-        this.avatarBitmapCache.clear();
 
         for (const texture of this.textures) {
             texture.destroy();
@@ -71,32 +60,6 @@ export class WebGpuTextureResources {
         return texturePromise;
     }
 
-    getAvatarBitmap(avatarUrl: string | null) {
-        if (this.destroyed) return Promise.resolve(null);
-        if (avatarUrl === null) return Promise.resolve(null);
-
-        const cachedBitmap = this.avatarBitmapCache.get(avatarUrl);
-        if (cachedBitmap !== undefined) return cachedBitmap;
-
-        const bitmapPromise = fetch(avatarUrl)
-            .then(response => {
-                if (!response.ok) throw new Error("avatar image request failed");
-
-                return response.blob();
-            })
-            .then(blob => createImageBitmap(blob))
-            .then(bitmap => {
-                if (!this.destroyed) return bitmap;
-
-                bitmap.close();
-                return null;
-            })
-            .catch(() => null);
-
-        this.avatarBitmapCache.set(avatarUrl, bitmapPromise);
-        return bitmapPromise;
-    }
-
     getTextTexture(spec: TextTextureSpec) {
         this.assertActive();
 
@@ -104,17 +67,14 @@ export class WebGpuTextureResources {
         if (cachedTexture !== undefined) {
             this.textTextureCache.delete(spec.cacheKey);
             this.textTextureCache.set(spec.cacheKey, cachedTexture);
-            return cachedTexture.promise;
+            return cachedTexture;
         }
 
-        const entry: TextureCacheEntry = {
-            promise: this.createTextTextureResource(spec),
-        };
-
-        this.textTextureCache.set(spec.cacheKey, entry);
+        const texture = this.createTextTextureResource(spec);
+        this.textTextureCache.set(spec.cacheKey, texture);
         this.evictStaleTextTextures();
 
-        return entry.promise;
+        return texture;
     }
 
     private async createImageTextureResource(image: CharacterImage) {
@@ -130,7 +90,7 @@ export class WebGpuTextureResources {
         }
     }
 
-    private async createTextTextureResource(spec: TextTextureSpec) {
+    private createTextTextureResource(spec: TextTextureSpec) {
         this.assertActive();
 
         const canvas = document.createElement("canvas");
@@ -142,8 +102,7 @@ export class WebGpuTextureResources {
         if (context === null) throw new Error("2d canvas context is unavailable");
 
         context.scale(this.pixelRatio, this.pixelRatio);
-        await spec.draw(context);
-        this.assertActive();
+        spec.draw(context);
 
         return this.createTextureFromCanvas(
             canvas,
@@ -268,12 +227,9 @@ export class WebGpuTextureResources {
             const staleEntry = this.textTextureCache.entries().next();
             if (staleEntry.done) return;
 
-            const [cacheKey, entry] = staleEntry.value;
+            const [cacheKey, texture] = staleEntry.value;
             this.textTextureCache.delete(cacheKey);
-            void entry.promise.then(
-                resource => this.destroyTextureResource(resource),
-                () => {},
-            );
+            this.destroyTextureResource(texture);
         }
     }
 

@@ -10,15 +10,9 @@ export type TextureResource = TextureSizePx & {
     bindGroup: GPUBindGroup,
 };
 
-export type UvTransform = readonly [number, number, number, number];
-export type QuadEffectParams = readonly [number, number, number, number];
-
 export type QuadDrawOptions = {
     worldSpace?: boolean,
     flipX?: boolean,
-    effect?: QuadEffectParams,
-    uvTransform?: UvTransform,
-    shadowRadiusPx?: number,
 };
 
 export type QuadUniformResource = {
@@ -28,7 +22,7 @@ export type QuadUniformResource = {
 
 export type TextTextureSpec = TextureSizePx & {
     cacheKey: string,
-    draw: (context: CanvasRenderingContext2D) => void | Promise<void>,
+    draw: (context: CanvasRenderingContext2D) => void,
 };
 
 export type LineVertexRange = {

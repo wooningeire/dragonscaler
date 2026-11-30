@@ -5,16 +5,12 @@ import Separator from "#lib/components/Separator.svelte";
 
 let {
     character,
-    hasBg = false,
 }: {
     character: Character,
-    hasBg?: boolean,
 } = $props();
 </script>
 
-<character-label
-    class:has-bg={hasBg}
->
+<character-label>
     <character-label-name>
         {character.name}
     </character-label-name>
@@ -52,17 +48,6 @@ character-label {
     gap: 0.2rem;
 
     text-align: left;
-
-    &.has-bg {
-        padding: 0.5em 0.625em;
-        border-radius: 0.625em;
-        overflow: hidden;
-
-        background: oklch(0.95 0.05 130 / 0.75);
-        box-shadow: 0 0.375rem 1rem oklch(0.22 0.04 130 / 0.22);
-
-        backdrop-filter: blur(1rem);
-    }
 }
 
 character-label-name {

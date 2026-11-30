@@ -24,8 +24,6 @@ export class Store {
     readonly cameraOrbit = new CameraOrbit();
     readonly camera = new Camera(this.cameraOrbit, this.viewportDimsPx);
 
-    gridlinesOnTop = $state(true);
-    
     async loadCharacters() {
         this.characterManager.characters = await this.databaseStore.loadCharacterData();
     }

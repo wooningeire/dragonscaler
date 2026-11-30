@@ -7,26 +7,10 @@ import {
 } from "./constants";
 import type {
     ColorRgba,
-    QuadEffectParams,
     QuadDrawOptions,
     QuadUniformResource,
     TextureResource,
-    UvTransform,
 } from "./types";
-
-const defaultUvTransform = (flipX: boolean): UvTransform => [
-    flipX ? -1 : 1,
-    1,
-    flipX ? 1 : 0,
-    0,
-];
-
-const defaultEffectParams = (radiusPx: number): QuadEffectParams => [
-    radiusPx,
-    0,
-    0,
-    0,
-];
 
 export class GpuQuadPipelineManager {
     private readonly uniforms: QuadUniformResource[] = [];
@@ -63,7 +47,6 @@ export class GpuQuadPipelineManager {
         pass.setBindGroup(1, texture.bindGroup);
         pass.setBindGroup(2, this.cameraBindGroup);
         pass.draw(QUAD_VERTEX_COUNT);
-        return quadIndex + 1;
     }
 
     private writeQuadUniform(
@@ -74,9 +57,8 @@ export class GpuQuadPipelineManager {
     ) {
         const uniform = this.getQuadUniform(index);
         const data = new Float32Array(QUAD_UNIFORM_FLOAT_COUNT);
-        const uvTransform = options.uvTransform
-            ?? defaultUvTransform(options.flipX ?? false);
         data[0] = options.worldSpace ? 1 : 0;
+        data[1] = options.flipX ? 1 : 0;
         data[4] = rect.x;
         data[5] = rect.y;
         data[6] = rect.width;
@@ -85,16 +67,6 @@ export class GpuQuadPipelineManager {
         data[9] = tint[1];
         data[10] = tint[2];
         data[11] = tint[3];
-        data[12] = uvTransform[0];
-        data[13] = uvTransform[1];
-        data[14] = uvTransform[2];
-        data[15] = uvTransform[3];
-        const effect = options.effect
-            ?? defaultEffectParams(options.shadowRadiusPx ?? 0);
-        data[16] = effect[0];
-        data[17] = effect[1];
-        data[18] = effect[2];
-        data[19] = effect[3];
 
         this.device.queue.writeBuffer(
             uniform.buffer,

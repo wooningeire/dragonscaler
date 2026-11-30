@@ -76,9 +76,7 @@ const renderFrame = $derived(buildCharacterRenderFrame({
     positionsX: store.characterManager.positionsX,
     camera,
     editingCharacter: store.characterManager.editingCharacter,
-    selectedCharacter: store.characterManager.selectedCharacter,
     projectionOverride,
-    gridlinesOnTop: store.gridlinesOnTop,
 }));
 
 const focusSelectedCharacter = (selected: Character) => {

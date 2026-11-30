@@ -49,15 +49,6 @@ const currentAccountAvatarUrl = $derived(store.databaseStore.currentAccountAvata
                 Logarithmic
             </label>
 
-            <label>
-                <input
-                    type="checkbox"
-                    bind:checked={store.gridlinesOnTop}
-                />
-
-                Gridlines on top
-            </label>
-
             <Slider
                 label="Spacing"
                 min={0}

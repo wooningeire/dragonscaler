@@ -10,28 +10,6 @@ type CubicBezierSegment = {
     end: Point,
 };
 
-export const pointsToPathD = (points: readonly Point[]) => {
-    if (points.length === 0) return "";
-    if (points.length === 1) return `M${formatCoordinate(points[0].x)},${formatCoordinate(points[0].y)}`;
-    if (points.length === 2) {
-        return `M${formatCoordinate(points[0].x)},${formatCoordinate(points[0].y)}L${formatCoordinate(points[1].x)},${formatCoordinate(points[1].y)}`;
-    }
-
-    const segments = cubicBezierSegmentsFromBSpline(points);
-    if (segments.length === 0) return "";
-
-    const firstSegment = segments[0];
-    let d = `M${formatCoordinate(firstSegment.start.x)},${formatCoordinate(firstSegment.start.y)}`;
-
-    for (const segment of segments) {
-        d += `C${formatCoordinate(segment.control1.x)},${formatCoordinate(segment.control1.y)} `;
-        d += `${formatCoordinate(segment.control2.x)},${formatCoordinate(segment.control2.y)} `;
-        d += `${formatCoordinate(segment.end.x)},${formatCoordinate(segment.end.y)}`;
-    }
-
-    return d;
-};
-
 export const computeBaselineArcLength = (points: readonly Point[]) => {
     const sampledPoints = sampleBaselinePath(points);
     let length = 0;
@@ -46,7 +24,7 @@ export const computeBaselineArcLength = (points: readonly Point[]) => {
     return length;
 };
 
-export const sampleBaselinePath = (points: readonly Point[]): Point[] => {
+const sampleBaselinePath = (points: readonly Point[]): Point[] => {
     if (points.length <= 2) return points.map(clonePoint);
 
     const segments = cubicBezierSegmentsFromBSpline(points);
@@ -192,5 +170,3 @@ const clonePoint = (point: Point): Point => ({
     x: point.x,
     y: point.y,
 });
-
-const formatCoordinate = (value: number) => Number(value.toFixed(6)).toString();

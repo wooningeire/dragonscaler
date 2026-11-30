@@ -1,8 +1,6 @@
-import { mat4d, vec2d, vec3d, type Mat4d } from "wgpu-matrix";
+import type { Mat4d, Vec2d } from "wgpu-matrix";
 import type { Character } from "../character/Character.svelte";
 import type { CharacterImage } from "../character/CharacterImage.svelte";
-import type { IdentitySummary } from "../character/Identity";
-import type { Point } from "../character/measurement/Point";
 import type { Camera } from "./Camera.svelte";
 
 
@@ -16,32 +14,10 @@ export type Rect = {
 export type RectPx = Rect;
 
 export type CharacterRenderItem = {
-    character: Character,
     image: CharacterImage | null,
     flippedHorizontally: boolean,
-    name: string,
-    owners: IdentitySummary[],
     quadMeters: Rect,
-    rectPx: RectPx,
-    imageToScreenMat: Mat4d,
-    measurementLines: CharacterMeasurementRenderItem[],
-    /** @deprecated Use measurementLines. */
-    baselinePoints: Point[],
-    shoulderY: number | null,
-    nameplateReferenceHeightPx: number,
-    aspect: number,
     opacity: number,
-    baselineOpacity: number,
-    labelOpacity: number,
-    mutedByEditMode: boolean,
-    editing: boolean,
-};
-
-export type CharacterMeasurementRenderItem = {
-    measurementId: string,
-    points: Point[],
-    isReference: boolean,
-    isToShoulder: boolean,
 };
 
 export type GridlineRenderItem = {
@@ -57,7 +33,7 @@ export type CharacterRenderFrame = {
     viewProjMat: Mat4d,
     screenToClipMat: Mat4d,
     gridlineStepMeters: number,
-    gridlinesOnTop: boolean,
+    editAnchorPx: Vec2d | null,
     gridlines: GridlineRenderItem[],
     items: CharacterRenderItem[],
 };
@@ -70,8 +46,6 @@ export type CharacterProjectionOverride = {
 };
 
 const EDIT_MUTED_OPACITY = 0.3333333;
-const BASELINE_OPACITY = 0.3333333;
-const LABEL_TARGET_SCALE_PX = 96;
 const TARGET_GRIDLINE_STEP_PX = 144;
 
 export const buildCharacterRenderFrame = ({
@@ -79,20 +53,16 @@ export const buildCharacterRenderFrame = ({
     positionsX,
     camera,
     editingCharacter,
-    selectedCharacter = null,
     projectionOverride = null,
-    gridlinesOnTop = false,
 }: {
     characters: Character[],
     positionsX: number[],
     camera: Camera,
     editingCharacter: Character | null,
-    selectedCharacter?: Character | null,
     projectionOverride?: CharacterProjectionOverride | null,
-    gridlinesOnTop?: boolean,
 }): CharacterRenderFrame => {
     const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
-    const {viewProjMat, screenToClipMat, worldToScreenMat} = camera;
+    const {viewProjMat, screenToClipMat} = camera;
     const gridlineStepMeters = 2 ** Math.round(-Math.log2(camera.scalePxPerMeter / TARGET_GRIDLINE_STEP_PX));
     const gridlines = buildGridlines({
         camera,
@@ -100,6 +70,7 @@ export const buildCharacterRenderFrame = ({
         heightPx,
         gridlineStepMeters,
     });
+    let editAnchorPx: Vec2d | null = null;
     const items = characters.map((character, index) => {
         const override = projectionOverride?.character === character ? projectionOverride : null;
         const heightMeters = override?.projectedHeightMeters ?? character.scaleFac;
@@ -114,63 +85,19 @@ export const buildCharacterRenderFrame = ({
             width: widthMeters,
             height: -heightMeters,
         };
-        const imageToScreenMat = mat4d.scale(
-            mat4d.translate(worldToScreenMat, [leftMeters, bottomMeters, 0]),
-            [heightMeters, heightMeters, 1],
-        );
-        const [x, y] = vec2d.transformMat4([0, 1], imageToScreenMat);
-        const [width, height] = vec3d.transformMat4Upper3x3([character.aspect, -1, 0], imageToScreenMat);
+        if (editingCharacter === character) {
+            editAnchorPx = camera.worldToScreen(
+                leftMeters + character.anchor.x * widthMeters,
+                bottomMeters + character.anchor.y * heightMeters,
+            );
+        }
         const mutedByEditMode = editingCharacter !== null && editingCharacter !== character;
-        const editing = editingCharacter === character;
-        const selected = selectedCharacter === character;
-        const showAllMeasurements = editing || selected;
-        const measurementLines = character.measurements
-            .filter(measurement => (
-                showAllMeasurements
-                || measurement.id === character.referenceMeasurementId
-                || measurement.id === character.shoulderMeasurementId
-            ))
-            .map(measurement => {
-                const isReference = measurement.id === character.referenceMeasurementId;
-
-                return {
-                    measurementId: measurement.id,
-                    points: isReference && measurement.referenceSizingMethod === "pixel_measurement"
-                        ? []
-                        : measurement.points,
-                    isReference,
-                    isToShoulder: measurement.id === character.shoulderMeasurementId,
-                };
-            });
-        const referenceMeasurementLine = measurementLines.find(line => line.isReference);
-        const nameplateShoulderY = character.validShoulderY;
-        const opacity = mutedByEditMode ? EDIT_MUTED_OPACITY : 1;
-        const nameplateReferenceHeightPx = nameplateShoulderY === null
-            ? height
-            : height * (nameplateShoulderY - character.anchor.y);
-        const labelOpacity = Math.exp(
-            -((Math.log(nameplateReferenceHeightPx / LABEL_TARGET_SCALE_PX)) ** 2),
-        );
 
         return {
-            character,
             image: character.image,
             flippedHorizontally: character.image?.flippedHorizontally ?? false,
-            name: character.name,
-            owners: character.ownerIdentities,
             quadMeters,
-            rectPx: {x, y, width, height},
-            imageToScreenMat,
-            measurementLines,
-            baselinePoints: referenceMeasurementLine?.points ?? [],
-            aspect: character.aspect,
-            shoulderY: editing ? nameplateShoulderY : null,
-            nameplateReferenceHeightPx,
-            opacity,
-            baselineOpacity: BASELINE_OPACITY * opacity,
-            labelOpacity,
-            mutedByEditMode,
-            editing,
+            opacity: mutedByEditMode ? EDIT_MUTED_OPACITY : 1,
         };
     });
 
@@ -180,7 +107,7 @@ export const buildCharacterRenderFrame = ({
         viewProjMat,
         screenToClipMat,
         gridlineStepMeters,
-        gridlinesOnTop,
+        editAnchorPx,
         gridlines,
         items: items.toReversed(),
     };
