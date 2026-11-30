@@ -1,4 +1,4 @@
-import type { ColorRgba } from "./types";
+import type { ColorRgba } from "./constants";
 
 export const withOpacity = (
     color: ColorRgba,

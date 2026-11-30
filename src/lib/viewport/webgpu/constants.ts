@@ -1,4 +1,4 @@
-import type { ColorRgba } from "./types";
+export type ColorRgba = readonly [number, number, number, number];
 
 export const CAMERA_UNIFORM_FLOAT_COUNT = 32;
 export const CAMERA_UNIFORM_BYTE_COUNT = CAMERA_UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT;
