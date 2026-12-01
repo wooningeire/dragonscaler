@@ -1,14 +1,19 @@
 <script lang="ts">
-import type { CharacterRenderFrame } from "./characterRenderModel";
-import {
-    GpuViewportManager,
-} from "./GpuViewportManager";
+import type { Character } from "../character/Character.svelte";
+import type { Camera } from "./Camera.svelte";
+import { GpuViewportManager } from "./GpuViewportManager";
 
 let {
-    frame,
+    camera,
+    characters,
+    positionsX,
+    editingCharacter,
     canvas = $bindable(),
 }: {
-    frame: CharacterRenderFrame,
+    camera: Camera,
+    characters: Character[],
+    positionsX: number[],
+    editingCharacter: Character | null,
     canvas: HTMLCanvasElement,
 } = $props();
 
@@ -20,7 +25,12 @@ GpuViewportManager.mount({
     .then(result => manager = result);
 
 $effect(() => {
-    manager?.draw(frame);
+    manager?.draw(
+        camera,
+        characters,
+        positionsX,
+        editingCharacter,
+    );
 });
 </script>
 

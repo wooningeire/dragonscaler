@@ -1,7 +1,9 @@
 import { onMount } from "svelte";
-import type { CharacterImage } from "../character/CharacterImage.svelte";
+import type { Vec2d } from "wgpu-matrix";
+import type { Character } from "../character/Character.svelte";
+import type { CharacterImage, Dimensions } from "../character/CharacterImage.svelte";
 import type { Point } from "../character/measurement/Point";
-import type { CharacterRenderFrame, Rect, RectPx } from "./characterRenderModel";
+import type { Camera } from "./Camera.svelte";
 import {
     CAMERA_UNIFORM_BYTE_COUNT,
     CAMERA_UNIFORM_FLOAT_COUNT,
@@ -29,11 +31,8 @@ type TextureResource = {
     bindGroup: GPUBindGroup,
 };
 
-type LabelTexture = TextureResource & {
-    widthPx: number,
-    heightPx: number,
-};
-
+const EDIT_MUTED_OPACITY = 0.3333333;
+const TARGET_GRIDLINE_STEP_PX = 144;
 const LABEL_CACHE_LIMIT = 256;
 
 export class GpuViewportManager {
@@ -47,7 +46,10 @@ export class GpuViewportManager {
     private readonly sampler: GPUSampler;
     private readonly placeholder: TextureResource;
     private readonly imageTextures = new WeakMap<File, Promise<TextureResource>>();
-    private readonly labelTextures = new Map<string, LabelTexture>();
+    private readonly labelTextures = new Map<string, TextureResource & {
+        widthPx: number,
+        heightPx: number,
+    }>();
     private readonly quadUniforms: {
         buffer: GPUBuffer,
         bindGroup: GPUBindGroup,
@@ -157,17 +159,21 @@ export class GpuViewportManager {
         this.configuredHeightPx = 0;
     }
 
-    async draw(frame: CharacterRenderFrame) {
+    async draw(
+        camera: Camera,
+        characters: Character[],
+        positionsX: number[],
+        editingCharacter: Character | null,
+    ) {
         if (this.destroyed) return;
-        if (frame.widthPx <= 0 || frame.heightPx <= 0) return;
 
+        const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
+        if (widthPx <= 0 || heightPx <= 0) return;
 
-
-        this.drawVersion++;
-        const version = this.drawVersion;
-        
-        const canvasWidthPx = Math.max(1, Math.round(frame.widthPx * devicePixelRatio));
-        const canvasHeightPx = Math.max(1, Math.round(frame.heightPx * devicePixelRatio));
+        const version = ++this.drawVersion;
+        const pixelRatio = devicePixelRatio;
+        const canvasWidthPx = Math.max(1, Math.round(widthPx * pixelRatio));
+        const canvasHeightPx = Math.max(1, Math.round(heightPx * pixelRatio));
 
         if (
             this.configuredWidthPx !== canvasWidthPx
@@ -186,24 +192,53 @@ export class GpuViewportManager {
         }
 
 
+        let editAnchorPx: Vec2d | null = null;
+        const characterQuads = characters.map((character, index) => {
+            const heightMeters = character.scaleFac;
+            const widthMeters = character.viewportWidth;
+            const leftMeters = positionsX[index];
+            const bottomMeters = -character.anchor.y * heightMeters;
+
+            if (editingCharacter === character) {
+                editAnchorPx = camera.worldToScreen(
+                    leftMeters + character.anchor.x * widthMeters,
+                    bottomMeters + character.anchor.y * heightMeters,
+                );
+            }
+
+            const image = character.image;
+            const opacity = editingCharacter !== null && editingCharacter !== character
+                ? EDIT_MUTED_OPACITY
+                : 1;
+
+            return {
+                image,
+                rect: {
+                    x: leftMeters,
+                    y: bottomMeters + heightMeters,
+                    width: widthMeters,
+                    height: -heightMeters,
+                },
+                tint: withOpacity(image === null ? PLACEHOLDER_COLOR : IMAGE_TINT, opacity),
+            };
+        }).reverse();
+
+        const cameraUniforms = new Float32Array(CAMERA_UNIFORM_FLOAT_COUNT);
+        cameraUniforms.set(camera.viewProjMat, 0);
+        cameraUniforms.set(camera.screenToClipMat, 16);
+        const {vertices, anchorVertexCount, gridLabels} = buildGridAndAnchor(camera, editAnchorPx);
+
         const characterTextures = await Promise.all(
-            frame.items.map(item => this.getCharacterTexture(item.image)),
+            characterQuads.map(({image}) => this.getCharacterTexture(image)),
         );
         if (this.destroyed || version !== this.drawVersion) return;
 
-        const gridLabels = frame.gridlines
-            .filter(gridline => gridline.orientation === "y" && gridline.weight !== "light")
-            .map(gridline => ({
-                offsetPx: gridline.offsetPx,
-                texture: this.getLabelTexture(gridline.coordMeters, devicePixelRatio),
-            }));
+        const labelTextures = gridLabels.map(({offsetPx, coordMeters}) => ({
+            offsetPx,
+            texture: this.getLabelTexture(coordMeters, pixelRatio),
+        }));
 
-        const cameraUniforms = new Float32Array(CAMERA_UNIFORM_FLOAT_COUNT);
-        cameraUniforms.set(frame.viewProjMat, 0);
-        cameraUniforms.set(frame.screenToClipMat, 16);
         this.device.queue.writeBuffer(this.cameraBuffer, 0, cameraUniforms);
-
-        const {vertices, anchorVertexCount} = buildLineVertices(frame);
 
         const encoder = this.device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
@@ -218,16 +253,16 @@ export class GpuViewportManager {
         });
 
         pass.setPipeline(this.pipelines.quadPipeline);
-        for (const [index, item] of frame.items.entries()) {
+        for (const [index, {image, rect, tint}] of characterQuads.entries()) {
             this.drawTextureQuad(
                 pass,
                 index,
-                item.quadMeters,
+                rect,
                 characterTextures[index],
-                withOpacity(item.image === null ? PLACEHOLDER_COLOR : IMAGE_TINT, item.opacity),
+                tint,
                 {
                     worldSpace: true,
-                    flipX: item.flippedHorizontally,
+                    flipX: image?.flippedHorizontally ?? false,
                 },
             );
         }
@@ -235,10 +270,10 @@ export class GpuViewportManager {
         this.drawLines(pass, vertices, anchorVertexCount);
 
         pass.setPipeline(this.pipelines.gridQuadPipeline);
-        for (const [index, {offsetPx, texture}] of gridLabels.entries()) {
+        for (const [index, {offsetPx, texture}] of labelTextures.entries()) {
             this.drawTextureQuad(
                 pass,
-                frame.items.length + index,
+                characterQuads.length + index,
                 {
                     x: 8,
                     y: offsetPx + 8,
@@ -263,7 +298,7 @@ export class GpuViewportManager {
     private drawTextureQuad(
         pass: GPURenderPassEncoder,
         index: number,
-        rect: Rect,
+        rect: Point & Dimensions,
         texture: TextureResource,
         tint: ColorRgba,
         options: {
@@ -444,55 +479,56 @@ export class GpuViewportManager {
 }
 
 
-const buildLineVertices = (frame: CharacterRenderFrame) => {
+const buildGridAndAnchor = (camera: Camera, editAnchorPx: Vec2d | null) => {
     const vertices: number[] = [];
-    const anchor = frame.editAnchorPx;
-    if (anchor !== null) {
+    if (editAnchorPx !== null) {
         appendRect(
             vertices,
-            {x: anchor[0] - 4, y: anchor[1] - 4, width: 8, height: 8},
+            {x: editAnchorPx[0] - 4, y: editAnchorPx[1] - 4, width: 8, height: 8},
             CENTER_FILL_COLOR,
         );
     }
     const anchorVertexCount = vertices.length / LINE_VERTEX_FLOAT_COUNT;
 
-    for (const gridline of frame.gridlines) {
-        const weightPx = gridline.weight === "origin" ? 4 : 2;
-        const color = gridline.weight === "light"
-            ? GRIDLINE_LIGHT_COLOR
-            : GRIDLINE_STRONG_COLOR;
+    const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
+    const stepMeters = 2 ** Math.round(-Math.log2(camera.scalePxPerMeter / TARGET_GRIDLINE_STEP_PX));
+    const [left, top] = camera.screenToWorld(0, 0);
+    const [right, bottom] = camera.screenToWorld(widthPx, heightPx);
+    const gridLabels: {
+        offsetPx: number,
+        coordMeters: number,
+    }[] = [];
 
-        if (gridline.orientation === "x") {
-            appendRect(
-                vertices,
-                {
-                    x: gridline.offsetPx - weightPx * 0.5,
-                    y: 0,
-                    width: weightPx,
-                    height: frame.heightPx,
-                },
-                color,
-            );
-        } else {
-            appendRect(
-                vertices,
-                {
-                    x: 0,
-                    y: gridline.offsetPx - weightPx * 0.5,
-                    width: frame.widthPx,
-                    height: weightPx,
-                },
-                color,
-            );
-        }
+    let xMeters = Math.floor(left / stepMeters) * stepMeters;
+    while (xMeters < right) {
+        const [offsetPx] = camera.worldToScreen(xMeters, 0);
+        appendRect(
+            vertices,
+            {x: offsetPx - 1, y: 0, width: 2, height: heightPx},
+            GRIDLINE_LIGHT_COLOR,
+        );
+        xMeters += stepMeters;
     }
 
-    return {vertices: new Float32Array(vertices), anchorVertexCount};
+    let yMeters = Math.floor(bottom / stepMeters) * stepMeters;
+    while (yMeters < top) {
+        const [, offsetPx] = camera.worldToScreen(0, yMeters);
+        const weightPx = Math.abs(yMeters) < 1e-4 ? 4 : 2;
+        appendRect(
+            vertices,
+            {x: 0, y: offsetPx - weightPx * 0.5, width: widthPx, height: weightPx},
+            GRIDLINE_STRONG_COLOR,
+        );
+        gridLabels.push({offsetPx, coordMeters: yMeters});
+        yMeters += stepMeters;
+    }
+
+    return {vertices: new Float32Array(vertices), anchorVertexCount, gridLabels};
 };
 
 const appendRect = (
     vertices: number[],
-    rect: RectPx,
+    rect: Point & Dimensions,
     color: ColorRgba,
 ) => {
     const p0 = {x: rect.x, y: rect.y};
