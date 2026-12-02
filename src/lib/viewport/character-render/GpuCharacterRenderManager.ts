@@ -1,7 +1,7 @@
 import renderCharacterDiffuseModuleSrc from "./render_character_diffuse.wgsl?raw";
 
 export class GpuCharacterRenderManager {
-    private readonly viewportTextureView: GPUTextureView;
+    private readonly context: GPUCanvasContext;
     private readonly viewportDepthTextureView: GPUTextureView;
     // private readonly characterDiffuseTextureView: GPUTextureView;
     private readonly pipeline: GPURenderPipeline;
@@ -9,19 +9,17 @@ export class GpuCharacterRenderManager {
     private readonly vertBuffer: GPUBuffer;
 
     constructor({
+        context,
         device,
         format,
-        viewportTextureView,
         viewportDepthTextureView,
         // characterGeometryBindGroupLayout,
         // characterTextureBindGroupLayout,
         // cameraBindGroupLayout,
     }: {
-        canvas: HTMLCanvasElement,
         context: GPUCanvasContext,
         device: GPUDevice,
         format: GPUTextureFormat,
-        viewportTextureView: GPUTextureView,
         viewportDepthTextureView: GPUTextureView,
         canvasWidthPx: number,
         canvasHeightPx: number,
@@ -29,7 +27,7 @@ export class GpuCharacterRenderManager {
         // characterTextureBindGroupLayout: GPUBindGroupLayout,
         // cameraBindGroupLayout: GPUBindGroupLayout,
     }) {
-        this.viewportTextureView = viewportTextureView;
+        this.context = context;
         this.viewportDepthTextureView = viewportDepthTextureView;
 
         // const diffuseTexture = device.createTexture({
@@ -151,7 +149,7 @@ export class GpuCharacterRenderManager {
                     clearValue: {r: 0, g: 0, b: 0, a: 0},
                     loadOp: "clear",
                     storeOp: "store",
-                    view: this.viewportTextureView,
+                    view: this.context.getCurrentTexture().createView(),
                 },
             ],
 

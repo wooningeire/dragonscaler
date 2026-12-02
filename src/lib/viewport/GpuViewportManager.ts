@@ -101,13 +101,11 @@ export class GpuViewportManager {
 
 
         this.characterRenderManager = new GpuCharacterRenderManager({
-            canvas,
             context,
             device,
             format,
             canvasHeightPx: canvas.height,
             canvasWidthPx: canvas.width,
-            viewportTextureView: context.getCurrentTexture().createView(),
             viewportDepthTextureView: device.createTexture({
                 size: [canvas.width, canvas.height],
                 format: "depth32float",
