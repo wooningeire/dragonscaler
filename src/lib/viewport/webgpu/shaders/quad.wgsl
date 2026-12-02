@@ -10,7 +10,7 @@ struct QuadParams {
     tint: vec4f,
 };
 
-struct VertexOutput {
+struct VertOut {
     @builtin(position) position: vec4f,
     @location(0) uv: vec2f,
     @location(1) tint: vec4f,
@@ -22,7 +22,7 @@ struct VertexOutput {
 @group(2) @binding(0) var<uniform> camera: Camera;
 
 @vertex
-fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
+fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertOut {
     let quad = array<vec2f, 6>(
         vec2f(0, 0),
         vec2f(1, 0),
@@ -35,24 +35,26 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
     let uv = quad[vertexIndex];
     let position = vec4f(params.rect.xy + uv * params.rect.zw, 0, 1);
 
-    var output: VertexOutput;
+    var out: VertOut;
+
     if (params.worldSpace != 0) {
-        output.position = camera.viewProj * position;
+        out.position = camera.viewProj * position;
     } else {
-        output.position = camera.screenToClip * position;
+        out.position = camera.screenToClip * position;
     }
-    output.uv = vec2f(select(uv.x, 1.0 - uv.x, params.flipX != 0), uv.y);
-    output.tint = params.tint;
-    return output;
+    out.uv = vec2f(select(uv.x, 1.0 - uv.x, params.flipX != 0), uv.y);
+    out.tint = params.tint;
+
+    return out;
 }
 
 @fragment
-fn fragment(input: VertexOutput) -> @location(0) vec4f {
+fn fragment(input: VertOut) -> @location(0) vec4f {
     return textureSample(textureSource, textureSampler, input.uv) * input.tint;
 }
 
 @fragment
-fn multiplyFragment(input: VertexOutput) -> @location(0) vec4f {
+fn multiplyFragment(input: VertOut) -> @location(0) vec4f {
     let color = textureSample(textureSource, textureSampler, input.uv) * input.tint;
 
     return vec4f(

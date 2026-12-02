@@ -4,7 +4,7 @@ import { untrack } from "svelte";
 import { quadInOut } from "svelte/easing";
 import { vec3d } from "wgpu-matrix";
 import { store } from "../Store.svelte";
-import CharacterCanvas from "./CharacterCanvas.svelte";
+import CharacterViewportCanvas from "./CharacterViewportCanvas.svelte";
 
 const CAMERA_EASE_OPTIONS = {
     duration: 500,
@@ -70,7 +70,7 @@ $effect(() => {
             }}
             role="application"
         >
-            <CharacterCanvas
+            <CharacterViewportCanvas
                 {camera}
                 characters={displayCharacters}
                 positionsX={store.characterManager.positionsX}

@@ -25,6 +25,7 @@ import {
 import lineShaderCode from "./webgpu/shaders/line.wgsl?raw";
 import quadShaderCode from "./webgpu/shaders/quad.wgsl?raw";
 import { nextPowerOfTwo, withOpacity } from "./webgpu/utils";
+import { GpuCharacterRenderManager } from "./character-render/GpuCharacterRenderManager";
 
 type TextureResource = {
     texture: GPUTexture,
@@ -59,6 +60,8 @@ export class GpuViewportManager {
     private configuredWidthPx = 0;
     private configuredHeightPx = 0;
     private destroyed = false;
+
+    private readonly characterRenderManager: GpuCharacterRenderManager;
 
     private constructor({
         canvas,
@@ -95,6 +98,22 @@ export class GpuViewportManager {
             }],
         });
         this.placeholder = this.createTexture(null);
+
+
+        this.characterRenderManager = new GpuCharacterRenderManager({
+            canvas,
+            context,
+            device,
+            format,
+            canvasHeightPx: canvas.height,
+            canvasWidthPx: canvas.width,
+            viewportTextureView: context.getCurrentTexture().createView(),
+            viewportDepthTextureView: device.createTexture({
+                size: [canvas.width, canvas.height],
+                format: "depth32float",
+                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+            }).createView(),
+        });
     }
 
     static mount({
@@ -102,61 +121,51 @@ export class GpuViewportManager {
     }: {
         getCanvas: () => HTMLCanvasElement,
     }): Promise<GpuViewportManager> {
-        return new Promise((resolve, reject) => {
+        return new Promise(resolve => {
             onMount(() => {
-                let mounted = true;
                 let renderer: GpuViewportManager | null = null;
 
-                GpuViewportManager.create(getCanvas()).then(viewport => {
-                    if (!mounted) {
-                        viewport?.destroy();
-                        return;
-                    }
-                    if (viewport === null) return;
+                (async () => {
+                    if (navigator.gpu === undefined) return null;
 
-                    renderer = viewport;
-                    resolve(viewport);
-                }, reject);
+                    const adapter = await navigator.gpu.requestAdapter();
+                    if (adapter === null) return null;
+
+                    const canvas = getCanvas();
+                    const context = canvas.getContext("webgpu") as GPUCanvasContext | null;
+                    if (context === null) return null;
+
+                    await loadGridlineFont();
+                    const device = await adapter.requestDevice();
+
+                    const format = navigator.gpu.getPreferredCanvasFormat();
+
+                    context.configure({
+                        device,
+                        format,
+                        alphaMode: "premultiplied",
+                    });
+
+                    renderer = new GpuViewportManager({
+                        canvas,
+                        device,
+                        format,
+                        context,
+                    });
+
+                    resolve(renderer);
+                })();
 
                 return () => {
-                    mounted = false;
                     renderer?.destroy();
                 };
             });
         });
     }
 
-    private static async create(canvas: HTMLCanvasElement) {
-        if (navigator.gpu === undefined) return null;
-
-        const adapter = await navigator.gpu.requestAdapter();
-        if (adapter === null) return null;
-
-
-        const context = canvas.getContext("webgpu") as GPUCanvasContext | null;
-        if (context === null) return null;
-
-        await loadGridlineFont();
-        const device = await adapter.requestDevice();
-
-        const format = navigator.gpu.getPreferredCanvasFormat();
-
-        return new GpuViewportManager({
-            canvas,
-            device,
-            format,
-            context,
-        });
-    }
-
     destroy() {
-        if (this.destroyed) return;
-
-        this.destroyed = true;
-        if (this.configuredWidthPx > 0) this.context.unconfigure();
+        this.context.unconfigure();
         this.device.destroy();
-        this.configuredWidthPx = 0;
-        this.configuredHeightPx = 0;
     }
 
     async draw(
@@ -167,126 +176,130 @@ export class GpuViewportManager {
     ) {
         if (this.destroyed) return;
 
-        const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
-        if (widthPx <= 0 || heightPx <= 0) return;
+        // const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
+        // if (widthPx <= 0 || heightPx <= 0) return;
 
-        const version = ++this.drawVersion;
-        const pixelRatio = devicePixelRatio;
-        const canvasWidthPx = Math.max(1, Math.round(widthPx * pixelRatio));
-        const canvasHeightPx = Math.max(1, Math.round(heightPx * pixelRatio));
+        // const pixelRatio = devicePixelRatio;
+        // const canvasWidthPx = Math.max(1, Math.round(widthPx * pixelRatio));
+        // const canvasHeightPx = Math.max(1, Math.round(heightPx * pixelRatio));
 
-        if (
-            this.configuredWidthPx !== canvasWidthPx
-            || this.configuredHeightPx !== canvasHeightPx
-        ) {
-            this.canvas.width = canvasWidthPx;
-            this.canvas.height = canvasHeightPx;
-            this.configuredWidthPx = canvasWidthPx;
-            this.configuredHeightPx = canvasHeightPx;
+        // if (
+        //     this.configuredWidthPx !== canvasWidthPx
+        //     || this.configuredHeightPx !== canvasHeightPx
+        // ) {
+        //     this.canvas.width = canvasWidthPx;
+        //     this.canvas.height = canvasHeightPx;
+        //     this.configuredWidthPx = canvasWidthPx;
+        //     this.configuredHeightPx = canvasHeightPx;
 
-            this.context.configure({
-                device: this.device,
-                format: this.format,
-                alphaMode: "premultiplied",
-            });
-        }
+        //     this.context.configure({
+        //         device: this.device,
+        //         format: this.format,
+        //         alphaMode: "premultiplied",
+        //     });
+        // }
 
 
-        let editAnchorPx: Vec2d | null = null;
-        const characterQuads = characters.map((character, index) => {
-            const heightMeters = character.scaleFac;
-            const widthMeters = character.viewportWidth;
-            const leftMeters = positionsX[index];
-            const bottomMeters = -character.anchor.y * heightMeters;
+        // let editAnchorPx: Vec2d | null = null;
+        // const characterQuads = characters.map((character, index) => {
+        //     const heightMeters = character.scaleFac;
+        //     const widthMeters = character.viewportWidth;
+        //     const leftMeters = positionsX[index];
+        //     const bottomMeters = -character.anchor.y * heightMeters;
 
-            if (editingCharacter === character) {
-                editAnchorPx = camera.worldToScreen(
-                    leftMeters + character.anchor.x * widthMeters,
-                    bottomMeters + character.anchor.y * heightMeters,
-                );
-            }
+        //     if (editingCharacter === character) {
+        //         editAnchorPx = camera.worldToScreen(
+        //             leftMeters + character.anchor.x * widthMeters,
+        //             bottomMeters + character.anchor.y * heightMeters,
+        //         );
+        //     }
 
-            const image = character.image;
-            const opacity = editingCharacter !== null && editingCharacter !== character
-                ? EDIT_MUTED_OPACITY
-                : 1;
+        //     const image = character.image;
+        //     const opacity = editingCharacter !== null && editingCharacter !== character
+        //         ? EDIT_MUTED_OPACITY
+        //         : 1;
 
-            return {
-                image,
-                rect: {
-                    x: leftMeters,
-                    y: bottomMeters + heightMeters,
-                    width: widthMeters,
-                    height: -heightMeters,
-                },
-                tint: withOpacity(image === null ? PLACEHOLDER_COLOR : IMAGE_TINT, opacity),
-            };
-        }).reverse();
+        //     return {
+        //         image,
+        //         rect: {
+        //             x: leftMeters,
+        //             y: bottomMeters + heightMeters,
+        //             width: widthMeters,
+        //             height: -heightMeters,
+        //         },
+        //         tint: withOpacity(image === null ? PLACEHOLDER_COLOR : IMAGE_TINT, opacity),
+        //     };
+        // }).reverse();
 
-        const cameraUniforms = new Float32Array(CAMERA_UNIFORM_FLOAT_COUNT);
-        cameraUniforms.set(camera.viewProjMat, 0);
-        cameraUniforms.set(camera.screenToClipMat, 16);
-        const {vertices, anchorVertexCount, gridLabels} = buildGridAndAnchor(camera, editAnchorPx);
+        // const cameraUniforms = new Float32Array(CAMERA_UNIFORM_FLOAT_COUNT);
+        // cameraUniforms.set(camera.viewProjMat, 0);
+        // cameraUniforms.set(camera.screenToClipMat, 16);
+        // const {vertices, anchorVertexCount, gridLabels} = buildGridAndAnchor(camera, editAnchorPx);
 
-        const characterTextures = await Promise.all(
-            characterQuads.map(({image}) => this.getCharacterTexture(image)),
-        );
-        if (this.destroyed || version !== this.drawVersion) return;
+        // const characterTextures = await Promise.all(
+        //     characterQuads.map(({image}) => this.getCharacterTexture(image)),
+        // );
+        // if (this.destroyed || version !== this.drawVersion) return;
 
-        const labelTextures = gridLabels.map(({offsetPx, coordMeters}) => ({
-            offsetPx,
-            texture: this.getLabelTexture(coordMeters, pixelRatio),
-        }));
+        // const labelTextures = gridLabels.map(({offsetPx, coordMeters}) => ({
+        //     offsetPx,
+        //     texture: this.getLabelTexture(coordMeters, pixelRatio),
+        // }));
 
-        this.device.queue.writeBuffer(this.cameraBuffer, 0, cameraUniforms);
+        // this.device.queue.writeBuffer(this.cameraBuffer, 0, cameraUniforms);
 
-        const encoder = this.device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
-            colorAttachments: [
-                {
-                    view: this.context.getCurrentTexture().createView(),
-                    clearValue: TRANSPARENT_CLEAR_COLOR,
-                    loadOp: "clear",
-                    storeOp: "store",
-                },
-            ],
+        // const encoder = this.device.createCommandEncoder();
+        // const pass = encoder.beginRenderPass({
+        //     colorAttachments: [
+        //         {
+        //             view: this.context.getCurrentTexture().createView(),
+        //             clearValue: TRANSPARENT_CLEAR_COLOR,
+        //             loadOp: "clear",
+        //             storeOp: "store",
+        //         },
+        //     ],
+        // });
+
+        // pass.setPipeline(this.pipelines.quadPipeline);
+        // for (const [index, {image, rect, tint}] of characterQuads.entries()) {
+        //     this.drawTextureQuad(
+        //         pass,
+        //         index,
+        //         rect,
+        //         characterTextures[index],
+        //         tint,
+        //         {
+        //             worldSpace: true,
+        //             flipX: image?.flippedHorizontally ?? false,
+        //         },
+        //     );
+        // }
+
+        // this.drawLines(pass, vertices, anchorVertexCount);
+
+        // pass.setPipeline(this.pipelines.gridQuadPipeline);
+        // for (const [index, {offsetPx, texture}] of labelTextures.entries()) {
+        //     this.drawTextureQuad(
+        //         pass,
+        //         characterQuads.length + index,
+        //         {
+        //             x: 8,
+        //             y: offsetPx + 8,
+        //             width: texture.widthPx,
+        //             height: texture.heightPx,
+        //         },
+        //         texture,
+        //         IMAGE_TINT,
+        //     );
+        // }
+
+        // pass.end();
+        const commandEncoder = this.device.createCommandEncoder({
+            label: "command encoder",
         });
-
-        pass.setPipeline(this.pipelines.quadPipeline);
-        for (const [index, {image, rect, tint}] of characterQuads.entries()) {
-            this.drawTextureQuad(
-                pass,
-                index,
-                rect,
-                characterTextures[index],
-                tint,
-                {
-                    worldSpace: true,
-                    flipX: image?.flippedHorizontally ?? false,
-                },
-            );
-        }
-
-        this.drawLines(pass, vertices, anchorVertexCount);
-
-        pass.setPipeline(this.pipelines.gridQuadPipeline);
-        for (const [index, {offsetPx, texture}] of labelTextures.entries()) {
-            this.drawTextureQuad(
-                pass,
-                characterQuads.length + index,
-                {
-                    x: 8,
-                    y: offsetPx + 8,
-                    width: texture.widthPx,
-                    height: texture.heightPx,
-                },
-                texture,
-                IMAGE_TINT,
-            );
-        }
-
-        pass.end();
-        this.device.queue.submit([encoder.finish()]);
+        
+        this.characterRenderManager.draw({commandEncoder});
+        this.device.queue.submit([commandEncoder.finish()]);
 
         for (const [key, label] of this.labelTextures) {
             if (this.labelTextures.size <= LABEL_CACHE_LIMIT) break;

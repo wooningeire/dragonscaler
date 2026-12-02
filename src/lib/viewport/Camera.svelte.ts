@@ -56,12 +56,16 @@ export class Camera {
         this.viewportDimsPx = viewportDimsPx;
     }
 
-    worldToScreen = (x: number, y: number) => vec2d.transformMat4([x, y], this.worldToScreenMat);
+    worldToScreen(x: number, y: number) {
+        return vec2d.transformMat4([x, y], this.worldToScreenMat);
+    }
 
-    screenToWorld = (x: number, y: number) => vec2d.transformMat4([x, y], this.screenToWorldMat);
+    screenToWorld(x: number, y: number) {
+        return vec2d.transformMat4([x, y], this.screenToWorldMat);
+    }
 
-    screenOffsetToWorld = (x: number, y: number, scalePxPerMeter = this.scalePxPerMeter) => {
+    screenOffsetToWorld(x: number, y: number, scalePxPerMeter=this.scalePxPerMeter) {
         const ratio = this.scalePxPerMeter / scalePxPerMeter;
         return vec3d.transformMat4Upper3x3([x * ratio, y * ratio, 0], this.screenToWorldMat);
-    };
+    }
 }
