@@ -4,13 +4,7 @@ import { untrack } from "svelte";
 import { quadInOut } from "svelte/easing";
 import { vec3 } from "wgpu-matrix";
 import { store } from "../Store.svelte";
-import CharacterViewportCanvas from "./CharacterViewportCanvas.svelte";
     import { GpuViewportManager } from "./GpuViewportManager";
-
-const CAMERA_EASE_OPTIONS = {
-    duration: 500,
-    easing: quadInOut,
-};
 
 let viewport: HTMLElement;
 let canvas = $state<HTMLCanvasElement>()!;
@@ -27,13 +21,31 @@ $effect(() => {
 
         const {x, y, scalePxPerMeter} = store.centeredCameraPosition(index);
         const radius = cameraOrbit.radius * (camera.scalePxPerMeter / scalePxPerMeter);
-        cameraOrbit.moveTo([x, y, 0], radius, CAMERA_EASE_OPTIONS);
+        cameraOrbit.moveTo(new Float32Array([x, y, 0]), radius, {
+            duration: 500,
+            easing: quadInOut,
+        });
     });
 });
 
 let manager = $state<GpuViewportManager>()!;
 $effect(() => {
     manager?.resize({camera});
+});
+
+
+GpuViewportManager.mount({
+    getCanvas: () => canvas,
+})
+    .then(result => manager = result);
+
+$effect(() => {
+    manager?.draw({
+        camera,
+        characters: store.characterManager.characters,
+        positionsX: store.characterManager.positionsX,
+        editingCharacter: store.characterManager.editingCharacter,
+    });
 });
 </script>
 
@@ -76,14 +88,7 @@ $effect(() => {
             }}
             role="application"
         >
-            <CharacterViewportCanvas
-                {camera}
-                characters={displayCharacters}
-                positionsX={store.characterManager.positionsX}
-                editingCharacter={store.characterManager.editingCharacter}
-                bind:canvas
-                bind:manager
-            />
+            <canvas bind:this={canvas}></canvas>
         </character-viewport>
     {/snippet}
 </Draggable>
@@ -102,5 +107,12 @@ character-viewport {
     > :global(*) {
         grid-area: 1/1;
     }
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+
+    pointer-events: none;
 }
 </style>

@@ -1,5 +1,5 @@
 import { Tween } from "svelte/motion";
-import { mat4, vec3, type Vec3Arg } from "wgpu-matrix";
+import { mat4, vec3, type Vec3, type Vec3Arg } from "wgpu-matrix";
 import type { Point } from "../character/measurement/Point";
 import { mod, PI_2, REV } from "../math";
 
@@ -30,7 +30,7 @@ export class CameraOrbit {
     readonly viewInvMat = $derived(mat4.mul(mat4.translation(this.pos), this.orientation));
 
     moveTo(
-        target: Vec3Arg,
+        target: Vec3,
         radius?: number,
         options?: {
             duration: number,

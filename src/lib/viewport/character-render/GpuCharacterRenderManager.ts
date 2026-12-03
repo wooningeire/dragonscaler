@@ -133,9 +133,9 @@ export class GpuCharacterRenderManager {
 
 
         const verts = new Float32Array([
-            -0.5, -0.5,
+            -1, -1,
             0, 1,
-            0.5, -0.5,
+            1, -1,
         ]);
         const vertBuffer = device.createBuffer({
             size: verts.byteLength,

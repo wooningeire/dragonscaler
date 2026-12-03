@@ -188,12 +188,17 @@ export class GpuViewportManager {
         }
     }
 
-    async draw(
+    async draw({
+        camera,
+        characters,
+        positionsX,
+        editingCharacter,
+    }: {
         camera: Camera,
         characters: Character[],
         positionsX: number[],
         editingCharacter: Character | null,
-    ) {
+    }) {
         if (this.destroyed) return;
 
 
