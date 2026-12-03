@@ -1,18 +1,21 @@
+import type { Camera } from "../Camera.svelte";
 import renderCharacterDiffuseModuleSrc from "./render_character_diffuse.wgsl?raw";
 
 export class GpuCharacterRenderManager {
+    private readonly device: GPUDevice;
     private readonly context: GPUCanvasContext;
-    private readonly viewportDepthTextureView: GPUTextureView;
+
     // private readonly characterDiffuseTextureView: GPUTextureView;
     private readonly pipeline: GPURenderPipeline;
 
     private readonly vertBuffer: GPUBuffer;
+    private readonly uniformsBuffer: GPUBuffer;
+    private readonly uniformsBindGroup: GPUBindGroup;
 
     constructor({
         context,
         device,
         format,
-        viewportDepthTextureView,
         // characterGeometryBindGroupLayout,
         // characterTextureBindGroupLayout,
         // cameraBindGroupLayout,
@@ -20,15 +23,12 @@ export class GpuCharacterRenderManager {
         context: GPUCanvasContext,
         device: GPUDevice,
         format: GPUTextureFormat,
-        viewportDepthTextureView: GPUTextureView,
-        canvasWidthPx: number,
-        canvasHeightPx: number,
         // characterGeometryBindGroupLayout: GPUBindGroupLayout,
         // characterTextureBindGroupLayout: GPUBindGroupLayout,
         // cameraBindGroupLayout: GPUBindGroupLayout,
     }) {
+        this.device = device;
         this.context = context;
-        this.viewportDepthTextureView = viewportDepthTextureView;
 
         // const diffuseTexture = device.createTexture({
         //     label: "character diffuse texture",
@@ -38,29 +38,37 @@ export class GpuCharacterRenderManager {
         //     usage: GPUTextureUsage.STORAGE_BINDING,
         // });
 
-        // const diffuseTextureBindGroupLayout = device.createBindGroupLayout({
-        //     label: "character diffuse texture bind group layout",
-        //     entries: [
-        //         {
-        //             binding: 0,
-        //             visibility: GPUShaderStage.FRAGMENT,
-        //             buffer: {
-        //                 type: "storage",
-        //             },
-        //         },
-        //     ],
-        // });
+        const uniformsBindGroupLayout = device.createBindGroupLayout({
+            label: "uniforms bind group layout",
+            entries: [
+                {
+                    binding: 0,
+                    visibility: GPUShaderStage.VERTEX,
+                    buffer: {
+                        type: "uniform",
+                    },
+                },
+            ],
+        });
 
-        // const diffuseTextureBindGroup = device.createBindGroup({
-        //     label: "character diffuse texture bind group",
-        //     layout: diffuseTextureBindGroupLayout,
-        //     entries: [
-        //         {
-        //             binding: 0,
-        //             resource: diffuseTexture,
-        //         },
-        //     ],
-        // });
+        const uniformsBuffer = device.createBuffer({
+            label: "uniforms buffer",
+            size: 64,
+            usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
+        });
+        this.uniformsBuffer = uniformsBuffer;
+
+        const uniformsBindGroup = device.createBindGroup({
+            label: "uniforms bind group",
+            layout: uniformsBindGroupLayout,
+            entries: [
+                {
+                    binding: 0,
+                    resource: uniformsBuffer,
+                },
+            ],
+        });
+        this.uniformsBindGroup = uniformsBindGroup;
 
         
         const module = device.createShaderModule({
@@ -72,6 +80,7 @@ export class GpuCharacterRenderManager {
         const pipelineLayout = device.createPipelineLayout({
             label: "render character diffuse pipeline layout",
             bindGroupLayouts: [
+                uniformsBindGroupLayout,
                 // characterGeometryBindGroupLayout,
                 // characterTextureBindGroupLayout,
                 // cameraBindGroupLayout,
@@ -124,9 +133,9 @@ export class GpuCharacterRenderManager {
 
 
         const verts = new Float32Array([
-            -1, -1,
-            3, -1,
-            -1, 3,
+            -0.5, -0.5,
+            0, 1,
+            0.5, -0.5,
         ]);
         const vertBuffer = device.createBuffer({
             size: verts.byteLength,
@@ -137,10 +146,16 @@ export class GpuCharacterRenderManager {
     }
 
     draw({
+        camera,
         commandEncoder,
+        viewportDepthTextureView,
     }: {
+        camera: Camera,
         commandEncoder: GPUCommandEncoder,
+        viewportDepthTextureView: GPUTextureView,
     }) {
+        this.device.queue.writeBuffer(this.uniformsBuffer, 0, camera.viewProjMat);
+
         const renderPassEncoder = commandEncoder.beginRenderPass({
             label: "character diffuse render pass",
 
@@ -157,13 +172,20 @@ export class GpuCharacterRenderManager {
                 depthClearValue: 1,
                 depthLoadOp: "clear",
                 depthStoreOp: "store",
-                view: this.viewportDepthTextureView,
+                view: viewportDepthTextureView,
             },
         });
 
         renderPassEncoder.setVertexBuffer(0, this.vertBuffer);
+        renderPassEncoder.setBindGroup(0, this.uniformsBindGroup);
         renderPassEncoder.setPipeline(this.pipeline);
         renderPassEncoder.draw(3);
+
         renderPassEncoder.end();
+    }
+
+    destroy() {
+        this.vertBuffer.destroy();
+        this.uniformsBuffer.destroy();
     }
 }

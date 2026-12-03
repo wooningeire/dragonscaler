@@ -2,9 +2,10 @@
 import { Draggable } from "@vaie/hui";
 import { untrack } from "svelte";
 import { quadInOut } from "svelte/easing";
-import { vec3d } from "wgpu-matrix";
+import { vec3 } from "wgpu-matrix";
 import { store } from "../Store.svelte";
 import CharacterViewportCanvas from "./CharacterViewportCanvas.svelte";
+    import { GpuViewportManager } from "./GpuViewportManager";
 
 const CAMERA_EASE_OPTIONS = {
     duration: 500,
@@ -28,6 +29,11 @@ $effect(() => {
         const radius = cameraOrbit.radius * (camera.scalePxPerMeter / scalePxPerMeter);
         cameraOrbit.moveTo([x, y, 0], radius, CAMERA_EASE_OPTIONS);
     });
+});
+
+let manager = $state<GpuViewportManager>()!;
+$effect(() => {
+    manager?.resize({camera});
 });
 </script>
 
@@ -64,7 +70,7 @@ $effect(() => {
                     event.clientY - top - height * 0.5,
                 );
                 cameraOrbit.moveTo(
-                    vec3d.addScaled(cameraOrbit.offset, offset, 1 - 1 / factor),
+                    vec3.addScaled(cameraOrbit.offset, offset, 1 - 1 / factor),
                     cameraOrbit.radius / factor,
                 );
             }}
@@ -76,6 +82,7 @@ $effect(() => {
                 positionsX={store.characterManager.positionsX}
                 editingCharacter={store.characterManager.editingCharacter}
                 bind:canvas
+                bind:manager
             />
         </character-viewport>
     {/snippet}

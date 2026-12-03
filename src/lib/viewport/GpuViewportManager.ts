@@ -104,13 +104,6 @@ export class GpuViewportManager {
             context,
             device,
             format,
-            canvasHeightPx: canvas.height,
-            canvasWidthPx: canvas.width,
-            viewportDepthTextureView: device.createTexture({
-                size: [canvas.width, canvas.height],
-                format: "depth32float",
-                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-            }).createView(),
         });
     }
 
@@ -166,6 +159,35 @@ export class GpuViewportManager {
         this.device.destroy();
     }
 
+    resize({
+        camera,
+    }: {
+        camera: Camera,
+    }) {
+        const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
+        // if (widthPx <= 0 || heightPx <= 0) return;
+
+        const pixelRatio = devicePixelRatio;
+        const canvasWidthPx = Math.max(1, Math.round(widthPx * pixelRatio));
+        const canvasHeightPx = Math.max(1, Math.round(heightPx * pixelRatio));
+
+        if (
+            this.configuredWidthPx !== canvasWidthPx
+            || this.configuredHeightPx !== canvasHeightPx
+        ) {
+            this.canvas.width = canvasWidthPx;
+            this.canvas.height = canvasHeightPx;
+            this.configuredWidthPx = canvasWidthPx;
+            this.configuredHeightPx = canvasHeightPx;
+
+            this.context.configure({
+                device: this.device,
+                format: this.format,
+                alphaMode: "premultiplied",
+            });
+        }
+    }
+
     async draw(
         camera: Camera,
         characters: Character[],
@@ -173,29 +195,6 @@ export class GpuViewportManager {
         editingCharacter: Character | null,
     ) {
         if (this.destroyed) return;
-
-        // const {width: widthPx, height: heightPx} = camera.viewportDimsPx;
-        // if (widthPx <= 0 || heightPx <= 0) return;
-
-        // const pixelRatio = devicePixelRatio;
-        // const canvasWidthPx = Math.max(1, Math.round(widthPx * pixelRatio));
-        // const canvasHeightPx = Math.max(1, Math.round(heightPx * pixelRatio));
-
-        // if (
-        //     this.configuredWidthPx !== canvasWidthPx
-        //     || this.configuredHeightPx !== canvasHeightPx
-        // ) {
-        //     this.canvas.width = canvasWidthPx;
-        //     this.canvas.height = canvasHeightPx;
-        //     this.configuredWidthPx = canvasWidthPx;
-        //     this.configuredHeightPx = canvasHeightPx;
-
-        //     this.context.configure({
-        //         device: this.device,
-        //         format: this.format,
-        //         alphaMode: "premultiplied",
-        //     });
-        // }
 
 
         // let editAnchorPx: Vec2d | null = null;
@@ -296,7 +295,15 @@ export class GpuViewportManager {
             label: "command encoder",
         });
         
-        this.characterRenderManager.draw({commandEncoder});
+        this.characterRenderManager.draw({
+            camera,
+            commandEncoder,
+            viewportDepthTextureView: this.device.createTexture({
+                size: [this.canvas.width, this.canvas.height],
+                format: "depth32float",
+                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+            }).createView(),
+        });
         this.device.queue.submit([commandEncoder.finish()]);
 
         for (const [key, label] of this.labelTextures) {

@@ -1,5 +1,5 @@
 import { Tween } from "svelte/motion";
-import { mat4d, vec3d, type Vec3Arg } from "wgpu-matrix";
+import { mat4, vec3, type Vec3Arg } from "wgpu-matrix";
 import type { Point } from "../character/measurement/Point";
 import { mod, PI_2, REV } from "../math";
 
@@ -16,18 +16,18 @@ export class CameraOrbit {
 
     readonly offset = $derived.by(() => {
         const {x, y, z} = this.targetTween.current;
-        return vec3d.fromValues(x, y, z);
+        return vec3.fromValues(x, y, z);
     });
 
-    readonly orientation = $derived(mat4d.mul(
-        mat4d.rotationZ(-this.long),
-        mat4d.rotationX(PI_2 - this.lat),
+    readonly orientation = $derived(mat4.mul(
+        mat4.rotationZ(-this.long),
+        mat4.rotationX(PI_2 - this.lat),
     ));
-    readonly pos = $derived(vec3d.add(
-        vec3d.transformMat4([0, 0, this.radius], this.orientation),
+    readonly pos = $derived(vec3.add(
+        vec3.transformMat4([0, 0, this.radius], this.orientation),
         this.offset,
     ));
-    readonly viewInvMat = $derived(mat4d.mul(mat4d.translation(this.pos), this.orientation));
+    readonly viewInvMat = $derived(mat4.mul(mat4.translation(this.pos), this.orientation));
 
     moveTo(
         target: Vec3Arg,
@@ -50,7 +50,7 @@ export class CameraOrbit {
     }
 
     pan(deltaMeters: Vec3Arg) {
-        this.moveTo(vec3d.sub(this.offset, deltaMeters));
+        this.moveTo(vec3.sub(this.offset, deltaMeters));
     }
 
     turn(movement: Point) {

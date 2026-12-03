@@ -9,15 +9,15 @@ let {
     positionsX,
     editingCharacter,
     canvas = $bindable(),
+    manager = $bindable(),
 }: {
     camera: Camera,
     characters: Character[],
     positionsX: number[],
     editingCharacter: Character | null,
     canvas: HTMLCanvasElement,
+    manager: GpuViewportManager,
 } = $props();
-
-let manager: GpuViewportManager | null = $state(null);
 
 GpuViewportManager.mount({
     getCanvas: () => canvas,
