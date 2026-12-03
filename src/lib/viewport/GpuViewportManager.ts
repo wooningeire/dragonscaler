@@ -62,6 +62,7 @@ export class GpuViewportManager {
     private destroyed = false;
 
     private readonly characterRenderManager: GpuCharacterRenderManager;
+    private depthTexture: GPUTexture;
 
     private constructor({
         canvas,
@@ -104,6 +105,12 @@ export class GpuViewportManager {
             context,
             device,
             format,
+        });
+
+        this.depthTexture = this.device.createTexture({
+            size: [this.canvas.width, this.canvas.height],
+            format: "depth32float",
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         });
     }
 
@@ -157,6 +164,8 @@ export class GpuViewportManager {
     destroy() {
         this.context.unconfigure();
         this.device.destroy();
+
+        this.depthTexture.destroy();
     }
 
     resize({
@@ -171,21 +180,27 @@ export class GpuViewportManager {
         const canvasWidthPx = Math.max(1, Math.round(widthPx * pixelRatio));
         const canvasHeightPx = Math.max(1, Math.round(heightPx * pixelRatio));
 
-        if (
-            this.configuredWidthPx !== canvasWidthPx
-            || this.configuredHeightPx !== canvasHeightPx
-        ) {
-            this.canvas.width = canvasWidthPx;
-            this.canvas.height = canvasHeightPx;
-            this.configuredWidthPx = canvasWidthPx;
-            this.configuredHeightPx = canvasHeightPx;
+        if (this.configuredWidthPx === canvasWidthPx && this.configuredHeightPx === canvasHeightPx) return;
 
-            this.context.configure({
-                device: this.device,
-                format: this.format,
-                alphaMode: "premultiplied",
-            });
-        }
+
+        this.canvas.width = canvasWidthPx;
+        this.canvas.height = canvasHeightPx;
+        this.configuredWidthPx = canvasWidthPx;
+        this.configuredHeightPx = canvasHeightPx;
+
+        this.context.configure({
+            device: this.device,
+            format: this.format,
+            alphaMode: "premultiplied",
+        });
+
+
+        this.depthTexture.destroy();
+        this.depthTexture = this.device.createTexture({
+            size: [this.canvas.width, this.canvas.height],
+            format: "depth32float",
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
     }
 
     async draw({
@@ -303,11 +318,7 @@ export class GpuViewportManager {
         this.characterRenderManager.draw({
             camera,
             commandEncoder,
-            viewportDepthTextureView: this.device.createTexture({
-                size: [this.canvas.width, this.canvas.height],
-                format: "depth32float",
-                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-            }).createView(),
+            viewportDepthTextureView: this.depthTexture.createView(),
         });
         this.device.queue.submit([commandEncoder.finish()]);
 

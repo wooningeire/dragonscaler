@@ -7,7 +7,7 @@ import { mod, PI_2, REV } from "../math";
 const ORBIT_CONTROL_SCALE = 0.005;
 
 export class CameraOrbit {
-    private readonly radiusTween = new Tween(Math.log2(3), {duration: 0});
+    private readonly radiusTween = new Tween(0, {duration: 0});
     private readonly targetTween = new Tween({x: 0, y: 2, z: 0}, {duration: 0});
 
     lat = $state(PI_2);
