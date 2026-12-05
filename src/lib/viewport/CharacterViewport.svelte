@@ -40,11 +40,12 @@ GpuViewportManager.mount({
     .then(result => manager = result);
 
 $effect(() => {
+    const selected = store.characterManager.selectedCharacter;
+    const index = selected === null ? 0 : Math.max(0, displayCharacters.indexOf(selected));
     manager?.draw({
         camera,
-        characters: store.characterManager.characters,
-        positionsX: store.characterManager.positionsX,
-        editingCharacter: store.characterManager.editingCharacter,
+        character: displayCharacters[index],
+        positionX: store.characterManager.positionsX[index],
     });
 });
 </script>
