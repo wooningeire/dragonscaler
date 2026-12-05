@@ -32,8 +32,8 @@ let {
 
 <style lang="scss">
 $bg-col: oklch(1 0 0 / 0.75);
-$bg-stripe-col: oklch(0.975 0.02 120 / 0.75);
-$inset-box-shadow: 0 1em 2em oklch(0.8 0.1 120 / 0.25) inset;
+$bg-stripe-col: oklch(0.975 0.02 160 / 0.75);
+$inset-box-shadow: 0 1em 2em oklch(0.9 0.15 160 / 0.5) inset;
 
 
 button {
@@ -62,7 +62,7 @@ button {
         border-radius: 1rem;
         background: var(--bg-col);
         box-shadow:
-            0 0.25rem 1rem 0.5rem oklch(0.75 0.05 140 / 0.5),
+            0 0.25rem 1rem 0.5rem oklch(0.7 0.1 150 / 0.5),
             $inset-box-shadow;
 
         pointer-events: none;

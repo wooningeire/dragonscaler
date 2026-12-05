@@ -19,14 +19,14 @@ onMount(() => {
 </main>
 
 <style lang="scss">
-
 main {
     width: 100vw;
     height: 100vh;
 
     display: grid;
+    grid-template-rows: 1fr 20em;
     place-items: stretch;
 
-    background: radial-gradient(oklch(0.995 0.01 150), oklch(0.975 0.05 130));
+    background: radial-gradient(oklch(0.995 0.01 130), oklch(0.975 0.05 150));
 }
 </style>

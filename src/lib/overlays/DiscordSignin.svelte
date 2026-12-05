@@ -73,7 +73,7 @@ const promptSignin = () => {
         disabled={store.databaseStore.discordLoginPending}
         aria-busy={store.databaseStore.discordLoginPending}
         aria-describedby="discord-login-status"
-        buttonStyle="icon"
+        class="login-button"
     >
         {store.databaseStore.discordLoginPending
             ? "Waiting for Discord..."
@@ -101,5 +101,10 @@ discord-login-status {
     &.error {
         color: oklch(0.45 0.18 25);
     }
+}
+
+
+:global(.login-button) {
+    height: 3rem;
 }
 </style>

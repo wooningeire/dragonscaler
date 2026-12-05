@@ -120,9 +120,17 @@ export class GpuCharacterRenderManager {
 
 
         this.vertBuffer = device.createBuffer({
-            size: 6 * 16,
+            size: 6 * 8,
             usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
         });
+        this.device.queue.writeBuffer(this.vertBuffer, 0, new Float32Array([
+            0, 0,
+            1, 0,
+            0, 1,
+            0, 1,
+            1, 0,
+            1, 1,
+        ]));
     }
 
     draw({
@@ -131,7 +139,7 @@ export class GpuCharacterRenderManager {
         commandEncoder,
         viewportDepthTextureView,
     }: {
-        viewProjMat: Camera["viewProjMat"],
+        viewProjMat: Float32Array,
         quad: {
             rect: Point & Dimensions,
             textureBindGroup: GPUBindGroup,
@@ -164,15 +172,6 @@ export class GpuCharacterRenderManager {
             const modelMat = mat4.translation([x, y, 0]);
             mat4.scale(modelMat, [width * (quad.flipX ? -1 : 1), -height, 1], modelMat);
 
-            const verts = new Float32Array([
-                0, 0,
-                1, 0,
-                0, 1,
-                0, 1,
-                1, 0,
-                1, 1,
-            ]);
-            this.device.queue.writeBuffer(this.vertBuffer, 0, verts);
             this.device.queue.writeBuffer(this.uniformsBuffer, 0, viewProjMat);
             this.device.queue.writeBuffer(this.uniformsBuffer, 64, modelMat);
 
