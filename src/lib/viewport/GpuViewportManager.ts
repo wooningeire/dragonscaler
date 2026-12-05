@@ -1,22 +1,19 @@
 import { onMount } from "svelte";
 import type { Character } from "../character/Character.svelte";
-import type { CharacterImage } from "../character/CharacterImage.svelte";
 import type { Camera } from "./Camera.svelte";
 import { GpuCharacterRenderManager } from "./character-render/GpuCharacterRenderManager";
+import { GpuCharacterTexturesManager } from "./character-textures/GpuCharacterTexturesManager";
 
 export class GpuViewportManager {
     private readonly canvas: HTMLCanvasElement;
     private readonly device: GPUDevice;
     private readonly context: GPUCanvasContext;
     private readonly format: GPUTextureFormat;
-    private readonly sampler: GPUSampler;
-    private readonly textureBindGroupLayout: GPUBindGroupLayout;
-    private readonly placeholder: GPUBindGroup;
-    private readonly imageTextures = new WeakMap<File, Promise<GPUBindGroup>>();
     private drawVersion = 0;
     private configuredWidthPx = 0;
     private configuredHeightPx = 0;
 
+    private readonly characterTexturesManager: GpuCharacterTexturesManager;
     private readonly characterRenderManager: GpuCharacterRenderManager;
     private depthTexture: GPUTexture;
 
@@ -35,33 +32,15 @@ export class GpuViewportManager {
         this.device = device;
         this.format = format;
         this.context = context;
-        this.sampler = device.createSampler({
-            magFilter: "nearest",
-            minFilter: "nearest",
-        });
 
-        this.textureBindGroupLayout = device.createBindGroupLayout({
-            entries: [
-                {
-                    binding: 0,
-                    visibility: GPUShaderStage.FRAGMENT,
-                    sampler: {type: "filtering"},
-                },
-                {
-                    binding: 1,
-                    visibility: GPUShaderStage.FRAGMENT,
-                    texture: {sampleType: "float"},
-                },
-            ],
-        });
-        this.placeholder = this.createTextureBindGroup(null);
-
+        const characterTexturesManager = new GpuCharacterTexturesManager({device});
+        this.characterTexturesManager = characterTexturesManager;
 
         this.characterRenderManager = new GpuCharacterRenderManager({
             context,
             device,
             format,
-            textureBindGroupLayout: this.textureBindGroupLayout,
+            textureBindGroupLayout: characterTexturesManager.textureBindGroupLayout,
         });
 
         this.depthTexture = this.device.createTexture({
@@ -69,6 +48,7 @@ export class GpuViewportManager {
             format: "depth32float",
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         });
+
     }
 
     static mount({
@@ -179,7 +159,7 @@ export class GpuViewportManager {
                 && Number.isFinite(width) && width > 0
                 && Number.isFinite(height) && height > 0
             ) {
-                const textureBindGroup = await this.getCharacterTextureBindGroup(image);
+                const textureBindGroup = await this.characterTexturesManager.getCharacterTextureBindGroup(image);
                 if (version !== this.drawVersion) return;
 
                 quad = {
@@ -201,69 +181,5 @@ export class GpuViewportManager {
             viewportDepthTextureView: this.depthTexture.createView(),
         });
         this.device.queue.submit([commandEncoder.finish()]);
-    }
-
-    private getCharacterTextureBindGroup(image: CharacterImage | null) {
-        if (image === null) return this.placeholder;
-
-        const cachedBindGroup = this.imageTextures.get(image.file);
-        if (cachedBindGroup !== undefined) return cachedBindGroup;
-
-        const bindGroup = createImageBitmap(image.file)
-            .then(bitmap => {
-                try {
-                    return this.createTextureBindGroup(bitmap);
-                } finally {
-                    bitmap.close();
-                }
-            })
-            .catch(() => this.placeholder);
-
-        this.imageTextures.set(image.file, bindGroup);
-        return bindGroup;
-    }
-
-    private createTextureBindGroup(source: ImageBitmap | null) {
-        const size = {
-            width: source?.width ?? 1,
-            height: source?.height ?? 1,
-        };
-        const texture = this.device.createTexture({
-            size,
-            format: "rgba8unorm",
-            usage:
-                GPUTextureUsage.TEXTURE_BINDING
-                | GPUTextureUsage.COPY_DST
-                | GPUTextureUsage.RENDER_ATTACHMENT,
-        });
-
-        if (source === null) {
-            this.device.queue.writeTexture(
-                {texture},
-                new Uint8Array([230, 230, 230, 255]),
-                {bytesPerRow: 4},
-                size,
-            );
-        } else {
-            this.device.queue.copyExternalImageToTexture(
-                {source},
-                {texture},
-                size,
-            );
-        }
-
-        return this.device.createBindGroup({
-            layout: this.textureBindGroupLayout,
-            entries: [
-                {
-                    binding: 0,
-                    resource: this.sampler,
-                },
-                {
-                    binding: 1,
-                    resource: texture.createView(),
-                },
-            ],
-        });
     }
 }
