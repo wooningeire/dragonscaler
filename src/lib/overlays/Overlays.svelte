@@ -77,22 +77,35 @@ controls-dock {
 }
 
 user-controls {
+    flex-basis: 20rem;
+    flex-grow: 0;
+    flex-shrink: 0;
+
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 0.5rem;
-    width: 20rem;
 
     padding: 2em 0;
     margin-left: 3rem;
 }
 
 separator- {
+    flex-basis: 2px;
+    flex-grow: 0;
+    flex-shrink: 0;
+
     display: block;
-    width: 1px;
     margin: 1rem 0;
     margin-left: 2rem;
+    
     background: oklch(0.7 0.1 180);
+}
+
+:global(character-carousel) {
+    flex-basis: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
 }
 
 .user-icon {
