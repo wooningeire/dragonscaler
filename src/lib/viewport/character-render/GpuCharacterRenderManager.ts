@@ -89,13 +89,8 @@ export class GpuCharacterRenderManager {
                                 offset: 0,
                                 format: "float32x2",
                             },
-                            {
-                                shaderLocation: 1,
-                                offset: 8,
-                                format: "float32x2",
-                            },
                         ],
-                        arrayStride: 16,
+                        arrayStride: 8,
                         stepMode: "vertex",
                     },
                 ],
@@ -167,17 +162,15 @@ export class GpuCharacterRenderManager {
         if (quad !== null) {
             const {x, y, width, height} = quad.rect;
             const modelMat = mat4.translation([x, y, 0]);
-            mat4.scale(modelMat, [width, -height, 1], modelMat);
+            mat4.scale(modelMat, [width * (quad.flipX ? -1 : 1), -height, 1], modelMat);
 
-            const uLeft = quad.flipX ? 1 : 0;
-            const uRight = 1 - uLeft;
             const verts = new Float32Array([
-                0, 0, uLeft, 0,
-                1, 0, uRight, 0,
-                0, 1, uLeft, 1,
-                0, 1, uLeft, 1,
-                1, 0, uRight, 0,
-                1, 1, uRight, 1,
+                0, 0,
+                1, 0,
+                0, 1,
+                0, 1,
+                1, 0,
+                1, 1,
             ]);
             this.device.queue.writeBuffer(this.vertBuffer, 0, verts);
             this.device.queue.writeBuffer(this.uniformsBuffer, 0, viewProjMat);

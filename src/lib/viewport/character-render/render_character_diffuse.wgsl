@@ -17,7 +17,6 @@ struct VertOut {
 @vertex
 fn vert(
     @location(0) pos: vec2f,
-    @location(1) texture_uv: vec2f,
 ) -> VertOut {
     var out: VertOut;
 
@@ -27,7 +26,7 @@ fn vert(
     out.pos_builtin = frustum_pos;
     out.pos = world_pos.xy;
     out.screen_uv = frustum_pos.xy / frustum_pos.w;
-    out.texture_uv = texture_uv;
+    out.texture_uv = pos;
 
     return out;
 }
