@@ -12,17 +12,13 @@ import { store } from "#lib/Store.svelte";
 <style lang="scss">
 character-carousel {
     display: flex;
-    justify-content: flex-start;
-    justify-content: safe center;
 
     gap: 1.5em;
 
-    width: 100%;
     min-width: 0;
-    padding: 2em 4em;
+    padding: 2em;
 
     overflow-x: auto;
     overflow-y: hidden;
 }
-
 </style>

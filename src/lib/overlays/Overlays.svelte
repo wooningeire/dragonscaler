@@ -65,11 +65,15 @@ controls-dock {
     display: flex;
     align-items: stretch;
 
+    border-top: 2px solid oklch(1 0 0);
+
     background: radial-gradient(
         oklch(0.95 0.09 150 / 0.75),
         oklch(0.8 0.1 170 / 0.75)
     );
-    box-shadow: 0 2rem 2rem 2rem oklch(0.65 0.11 170 / 0.5);
+    background-size: 100% 400%;
+    background-position: 0 50%;
+    box-shadow: 0 2rem 2rem 2rem oklch(0.65 0.11 170 / 0.25);
 }
 
 user-controls {
@@ -87,7 +91,7 @@ separator- {
     display: block;
     width: 1px;
     margin: 1rem 0;
-    margin-left: 3rem;
+    margin-left: 2rem;
     background: oklch(0.7 0.1 180);
 }
 

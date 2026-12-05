@@ -8,7 +8,7 @@ const ORBIT_CONTROL_SCALE = 0.005;
 
 export class CameraOrbit {
     private readonly radiusTween = new Tween(0, {duration: 0});
-    private readonly targetTween = new Tween({x: 0, y: 2, z: 0}, {duration: 0});
+    private readonly targetTween = new Tween({x: 0, y: 0, z: 0}, {duration: 0});
 
     lat = $state(PI_2);
     long = $state(0);

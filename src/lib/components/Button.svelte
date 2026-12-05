@@ -60,9 +60,10 @@ button {
         display: block;
 
         border-radius: 1rem;
+        border: 2px solid oklch(1 0 0);
         background: var(--bg-col);
         box-shadow:
-            0 0.25rem 1rem 0.5rem oklch(0.7 0.1 150 / 0.5),
+            0 0.25rem 1rem 0.5rem oklch(0.7 0.1 180 / 0.25),
             $inset-box-shadow;
 
         pointer-events: none;
@@ -90,8 +91,6 @@ button {
 
     &:is(:hover, :focus-visible) > button-display,
     button-display.key-held {
-        border-color: currentcolor;
-
         transform: translateY(-0.125rem) scale(1.05);
 
         animation: sliding-background 1s infinite linear;

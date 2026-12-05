@@ -74,10 +74,6 @@ character-card {
         filter 0.2s ease-in-out,
         opacity 0.2s ease-in-out;
 
-    &.selected {
-        filter: brightness(1.1);
-    }
-
     &.edit-muted {
         opacity: 0.3333333;
         pointer-events: none;
