@@ -1,7 +1,7 @@
 <script lang="ts">
 import "./index.scss";
 
-import Overlays from "../lib/overlays/Overlays.svelte";
+import ControlsDock from "../lib/overlays/ControlsDock.svelte";
 import CharacterViewport from "../lib/viewport/CharacterViewport.svelte";
 import { onMount } from "svelte";
 import { store } from "#lib/Store.svelte";
@@ -15,7 +15,7 @@ onMount(() => {
 <main>
     <CharacterViewport />
 
-    <Overlays />
+    <ControlsDock />
 </main>
 
 <style lang="scss">
