@@ -99,7 +99,12 @@ separator- {
     margin: 1rem 0;
     margin-left: 2rem;
     
-    background: oklch(0.7 0.1 180);
+    background: linear-gradient(
+        oklch(0 0 0 / 0),
+        oklch(0.7 0.1 180) 1rem,
+        oklch(0.7 0.1 180) calc(100% - 1rem),
+        oklch(0 0 0 / 0)
+    );
 }
 
 :global(character-carousel) {
