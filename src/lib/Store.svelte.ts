@@ -1,3 +1,5 @@
+import { quadInOut } from "svelte/easing";
+import type { Character } from "./character/Character.svelte";
 import { CharacterManager } from "./character/CharacterManager.svelte";
 import { DatabaseStore } from "./pb/DatabaseStore.svelte";
 import { Camera } from "./viewport/Camera.svelte";
@@ -32,8 +34,7 @@ export class Store {
         this.characterManager.beginNewCharacter(await this.databaseStore.createOwnerIdentityObject());
     }
 
-    centeredCameraPosition(index: number) {
-        const character = this.characterManager.displayCharacters[index];
+    centeredCameraPosition(character: Character) {
         const {viewportWidth: width, scaleFac: height} = character;
         const {top, right, bottom, left} = this.viewportInsetsPx;
         const focusWidthPx = Math.max(1, this.viewportDimsPx.width - left - right);
@@ -49,10 +50,20 @@ export class Store {
         );
 
         return {
-            x: this.characterManager.positionsX[index] + width * 0.5 - offsetX,
+            // TODO remove indexof
+            x: this.characterManager.positionsX[this.characterManager.characters.indexOf(character)] + width * 0.5 - offsetX,
             y: (0.5 - character.anchor.y) * height - offsetY,
             scalePxPerMeter,
         };
+    }
+
+    focusCharacter(character: Character) {
+        const {x, y, scalePxPerMeter} = store.centeredCameraPosition(character);
+        const radius = this.cameraOrbit.radius * (this.camera.scalePxPerMeter / scalePxPerMeter);
+        this.cameraOrbit.moveTo(new Float32Array([x, y, 0]), radius, {
+            duration: 500,
+            easing: quadInOut,
+        });
     }
 }
 

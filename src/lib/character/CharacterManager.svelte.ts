@@ -31,10 +31,10 @@ export const compareCharactersBySortingAltitude = (
 
 export class CharacterManager {
     characters = $state<Character[]>([]);
-    selectedCharacter = $state<Character | null>(null);
     editingCharacter = $state<Character | null>(null);
 
-    // 0 spacing: right-aligned by image right edge; 1 spacing: one after another.
+    // 0 spacing: aligned at right edge
+    // 1 spacing: one after another
     spacingFac = $state(1/3);
 
     logPerspective = $state(false);
@@ -52,12 +52,7 @@ export class CharacterManager {
         this.characters.push(character);
     };
 
-    selectCharacter = (character: Character) => {
-        this.selectedCharacter = character;
-    };
-
     editCharacter = (character: Character) => {
-        this.selectCharacter(character);
         this.editingCharacter = character;
     };
 
@@ -73,10 +68,6 @@ export class CharacterManager {
                 characterIndex,
                 1,
             );
-        }
-
-        if (this.selectedCharacter === character) {
-            this.selectedCharacter = null;
         }
 
         if (this.editingCharacter === character) {

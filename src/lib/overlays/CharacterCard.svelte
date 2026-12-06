@@ -30,7 +30,7 @@ const editLabel = $derived(`Edit ${characterName}`);
 >
     <character-select-button>
         <Button
-            onclick={() => store.characterManager.selectCharacter(character)}
+            onclick={() => store.focusCharacter(character)}
         >
             <character-card-image-container>
                 {#if character.image !== null}

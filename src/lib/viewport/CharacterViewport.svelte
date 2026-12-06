@@ -11,23 +11,6 @@ let canvas = $state<HTMLCanvasElement>()!;
 const {camera, cameraOrbit} = store;
 const displayCharacters = $derived(store.characterManager.displayCharacters);
 
-$effect(() => {
-    const selected = store.characterManager.selectedCharacter;
-    if (selected === null) return;
-
-    untrack(() => {
-        const index = displayCharacters.indexOf(selected);
-        if (index === -1) return;
-
-        const {x, y, scalePxPerMeter} = store.centeredCameraPosition(index);
-        const radius = cameraOrbit.radius * (camera.scalePxPerMeter / scalePxPerMeter);
-        cameraOrbit.moveTo(new Float32Array([x, y, 0]), radius, {
-            duration: 500,
-            easing: quadInOut,
-        });
-    });
-});
-
 let manager = $state<GpuViewportManager>()!;
 $effect(() => {
     manager?.resize({camera});
