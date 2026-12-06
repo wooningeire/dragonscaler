@@ -44,7 +44,7 @@ export class GpuCharacterTexturesManager {
                 },
                 {
                     binding: 2,
-                    visibility: GPUShaderStage.VERTEX,
+                    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
                     buffer: {
                         type: "uniform",
                     },
@@ -82,7 +82,7 @@ export class GpuCharacterTexturesManager {
 
         const uniformsBuffer = this.device.createBuffer({
             label: "character uniforms buffer",
-            size: 64,
+            size: 64 + 4 + 12,
             usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
         });
 

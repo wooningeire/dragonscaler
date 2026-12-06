@@ -1,4 +1,3 @@
-import type { Mat4 } from "wgpu-matrix";
 import type { Camera } from "../Camera.svelte";
 
 export class GpuUniformsManager {
@@ -20,7 +19,7 @@ export class GpuUniformsManager {
             entries: [
                 {
                     binding: 0,
-                    visibility: GPUShaderStage.VERTEX,
+                    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
                     buffer: {
                         type: "uniform",
                     },
@@ -31,7 +30,7 @@ export class GpuUniformsManager {
 
         const uniformsBuffer = device.createBuffer({
             label: "uniforms buffer",
-            size: 64,
+            size: 64 + 4 + 12,
             usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
         });
         this.uniformsBuffer = uniformsBuffer;
@@ -51,6 +50,7 @@ export class GpuUniformsManager {
 
     writeCamera(camera: Camera) {
         this.device.queue.writeBuffer(this.uniformsBuffer, 0, camera.viewProjMat);
+        this.device.queue.writeBuffer(this.uniformsBuffer, 64, new Float32Array([camera.heightM]));
     }
 
     destroy() {

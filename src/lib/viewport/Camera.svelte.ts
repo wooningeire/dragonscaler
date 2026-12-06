@@ -26,16 +26,18 @@ export class Camera {
         REFERENCE_HEIGHT_PX / (2 * this.controlScheme.radius * this.tanHalfFovy)
     ));
 
+
+    readonly heightM = $derived(this.height / this.scalePxPerMeter);
     readonly proj = $derived.by(() => {
         const distance = this.controlScheme.radius;
-        const halfHeight = this.height / (2 * this.scalePxPerMeter);
-        const halfWidth = halfHeight * this.aspect;
+        const halfHeightM = this.heightM / 2;
+        const halfWidthM = halfHeightM * this.aspect;
 
         return mat4.ortho(
-            -halfWidth,
-            halfWidth,
-            -halfHeight,
-            halfHeight,
+            -halfWidthM,
+            halfWidthM,
+            -halfHeightM,
+            halfHeightM,
             distance * 0.01,
             distance * 100,
         );

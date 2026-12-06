@@ -235,7 +235,8 @@ export class GpuViewportManager {
                     mat4.scale(modelMat, [width, -height, 1], modelMat);
                 }
 
-                this.device.queue.writeBuffer(quad.textureBindings.uniformsBuffer, 0, modelMat);
+                this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 0, modelMat);
+                this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 64, new Float32Array([character.sortingAltitude]));
                 
                 this.characterRenderManager.draw({
                     quad,

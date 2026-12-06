@@ -5,7 +5,7 @@ export class GpuCharacterBindings {
     private readonly bindGroupLayout: GPUBindGroupLayout;
 
     texture: GPUTexture;
-    readonly uniformsBuffer: GPUBuffer;
+    readonly characterUniformsBuffer: GPUBuffer;
 
     bindGroup: GPUBindGroup = $state()!;
 
@@ -26,7 +26,7 @@ export class GpuCharacterBindings {
         this.texture = texture;
         this.sampler = sampler;
         this.bindGroupLayout = bindGroupLayout;
-        this.uniformsBuffer = uniformsBuffer;
+        this.characterUniformsBuffer = uniformsBuffer;
 
         this.bindGroup = device.createBindGroup({
             layout: bindGroupLayout,
@@ -82,7 +82,7 @@ export class GpuCharacterBindings {
                     },
                     {
                         binding: 2,
-                        resource: this.uniformsBuffer,
+                        resource: this.characterUniformsBuffer,
                     },
                 ],
             });
