@@ -223,8 +223,16 @@ export class GpuViewportManager {
 
             if (quad !== null) {
                 const {x, y, width, height} = quad.rect;
-                const modelMat = mat4.translation([x, y, 0]);
-                mat4.scale(modelMat, [quad.flipX ? 1 - width : width, -height, 1], modelMat);
+
+                const modelMat = mat4.identity();
+                if (quad.flipX) {
+                    mat4.translate(modelMat, [x + width, y, 0], modelMat);
+                    mat4.scale(modelMat, [-width, -height, 1], modelMat);
+                }
+                else {
+                    mat4.translate(modelMat, [x, y, 0], modelMat);
+                    mat4.scale(modelMat, [width, -height, 1], modelMat);
+                }
 
                 this.device.queue.writeBuffer(quad.textureBindGroup.uniformsBuffer, 0, modelMat);
                 
