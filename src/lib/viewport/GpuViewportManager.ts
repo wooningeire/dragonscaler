@@ -2,11 +2,12 @@ import { onMount } from "svelte";
 import type { Character } from "../character/Character.svelte";
 import type { Camera } from "./Camera.svelte";
 import { GpuCharacterRenderManager } from "./character-render/GpuCharacterRenderManager";
-import { GpuCharacterBindings, GpuCharacterTexturesManager } from "./character-textures/GpuCharacterTexturesManager";
+import { GpuCharacterTexturesManager } from "./character-textures/GpuCharacterTexturesManager";
 import { GpuUniformsManager } from "./uniforms/GpuUniformsManager";
 import { mat4 } from "wgpu-matrix";
 import type { Dimensions } from "#lib/character/CharacterImage.svelte.ts";
 import type { Point } from "#lib/character/measurement/Point.ts";
+import type { GpuCharacterBindings } from "./character-textures/GpuCharacterBindings.svelte";
 
 export class GpuViewportManager {
     private readonly canvas: HTMLCanvasElement;
@@ -149,7 +150,7 @@ export class GpuViewportManager {
         });
     }
 
-    async draw({
+    draw({
         camera,
         characters,
         positionsX,
@@ -199,7 +200,7 @@ export class GpuViewportManager {
 
             let quad: {
                 rect: Point & Dimensions,
-                textureBindGroup: GpuCharacterBindings,
+                textureBindings: GpuCharacterBindings,
                 flipX: boolean,
             } | null = null;
 
@@ -211,12 +212,12 @@ export class GpuViewportManager {
                 && Number.isFinite(width) && width > 0
                 && Number.isFinite(height) && height > 0
             ) {
-                const textureBindGroup = await this.characterTexturesManager.getOrCreateCharacterTextureBindings(character);
+                const textureBindings = this.characterTexturesManager.getOrCreateCharacterTextureBindings(character);
                 if (version !== this.drawVersion) return;
 
                 quad = {
                     rect: {x: positionX, y: top, width, height},
-                    textureBindGroup,
+                    textureBindings,
                     flipX: image?.flippedHorizontally ?? false,
                 };
             }
@@ -234,7 +235,7 @@ export class GpuViewportManager {
                     mat4.scale(modelMat, [width, -height, 1], modelMat);
                 }
 
-                this.device.queue.writeBuffer(quad.textureBindGroup.uniformsBuffer, 0, modelMat);
+                this.device.queue.writeBuffer(quad.textureBindings.uniformsBuffer, 0, modelMat);
                 
                 this.characterRenderManager.draw({
                     quad,

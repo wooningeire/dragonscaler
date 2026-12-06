@@ -116,11 +116,11 @@ export class GpuCharacterRenderManager {
         renderPassEncoder: GPURenderPassEncoder,
         quad: {
             rect: Point & Dimensions,
-            textureBindGroup: GpuCharacterBindings,
+            textureBindings: GpuCharacterBindings,
             flipX: boolean,
         },
     }) {
-        renderPassEncoder.setBindGroup(1, quad.textureBindGroup.bindGroup);
+        renderPassEncoder.setBindGroup(1, quad.textureBindings.bindGroup);
         renderPassEncoder.draw(6);
     }
 
