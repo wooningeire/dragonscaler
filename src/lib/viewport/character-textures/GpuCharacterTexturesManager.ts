@@ -64,7 +64,7 @@ export class GpuCharacterBindings {
 
         this.device.queue.copyExternalImageToTexture(
             {source: bitmap},
-            {texture},
+            {texture, premultipliedAlpha: true},
             size,
         );
 
@@ -116,7 +116,7 @@ export class GpuCharacterTexturesManager {
 
         this.sampler = device.createSampler({
             magFilter: "nearest",
-            minFilter: "nearest",
+            minFilter: "linear",
         });
         
         this.textureBindGroupLayout = device.createBindGroupLayout({

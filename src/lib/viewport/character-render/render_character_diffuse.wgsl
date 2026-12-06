@@ -36,5 +36,7 @@ fn frag(
     in: VertOut,
 ) -> @location(0) vec4f {
     let texture_color = textureSample(texture_source, texture_sampler, in.texture_uv);
-    return vec4f(texture_color.rgb * texture_color.a, texture_color.a);
+    if (texture_color.a == 0) { discard; }
+
+    return texture_color;
 }

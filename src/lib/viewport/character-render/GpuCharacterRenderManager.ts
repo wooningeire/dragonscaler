@@ -65,6 +65,19 @@ export class GpuCharacterRenderManager {
                 targets: [
                     {
                         format,
+                        // so that quads fill the remaining opacity when rendering front-to-back
+                        blend: {
+                            color: {
+                                operation: "add",
+                                srcFactor: "one-minus-dst-alpha",
+                                dstFactor: "one",
+                            },
+                            alpha: {
+                                operation: "add",
+                                srcFactor: "one-minus-dst-alpha",
+                                dstFactor: "one",
+                            },
+                        },
                     },
                 ],
             },
@@ -75,7 +88,7 @@ export class GpuCharacterRenderManager {
 
             depthStencil: {
                 depthWriteEnabled: true,
-                depthCompare: "less",
+                depthCompare: "less-equal",
                 format: "depth32float",
             },
         });
