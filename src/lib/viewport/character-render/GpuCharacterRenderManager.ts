@@ -3,63 +3,26 @@ import type { Dimensions } from "../../character/CharacterImage.svelte";
 import type { Point } from "../../character/measurement/Point";
 import type { Camera } from "../Camera.svelte";
 import renderCharacterDiffuseModuleSrc from "./render_character_diffuse.wgsl?raw";
+import type { GpuCharacterBindings } from "../character-textures/GpuCharacterTexturesManager";
 
 export class GpuCharacterRenderManager {
     private readonly device: GPUDevice;
-    private readonly context: GPUCanvasContext;
 
-    private readonly pipeline: GPURenderPipeline;
-
-    private readonly vertBuffer: GPUBuffer;
-    private readonly uniformsBuffer: GPUBuffer;
-    private readonly uniformsBindGroup: GPUBindGroup;
+    readonly pipeline: GPURenderPipeline;
+    readonly vertBuffer: GPUBuffer;
 
     constructor({
-        context,
         device,
         format,
         textureBindGroupLayout,
+        uniformsBindGroupLayout,
     }: {
-        context: GPUCanvasContext,
         device: GPUDevice,
         format: GPUTextureFormat,
         textureBindGroupLayout: GPUBindGroupLayout,
+        uniformsBindGroupLayout: GPUBindGroupLayout,
     }) {
         this.device = device;
-        this.context = context;
-
-        const uniformsBindGroupLayout = device.createBindGroupLayout({
-            label: "uniforms bind group layout",
-            entries: [
-                {
-                    binding: 0,
-                    visibility: GPUShaderStage.VERTEX,
-                    buffer: {
-                        type: "uniform",
-                    },
-                },
-            ],
-        });
-
-        const uniformsBuffer = device.createBuffer({
-            label: "uniforms buffer",
-            size: 128,
-            usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
-        });
-        this.uniformsBuffer = uniformsBuffer;
-
-        const uniformsBindGroup = device.createBindGroup({
-            label: "uniforms bind group",
-            layout: uniformsBindGroupLayout,
-            entries: [
-                {
-                    binding: 0,
-                    resource: {buffer: uniformsBuffer},
-                },
-            ],
-        });
-        this.uniformsBindGroup = uniformsBindGroup;
-
         
         const module = device.createShaderModule({
             label: "render character diffuse module",
@@ -134,59 +97,21 @@ export class GpuCharacterRenderManager {
     }
 
     draw({
-        viewProjMat,
+        renderPassEncoder,
         quad,
-        commandEncoder,
-        viewportDepthTextureView,
     }: {
-        viewProjMat: Float32Array,
+        renderPassEncoder: GPURenderPassEncoder,
         quad: {
             rect: Point & Dimensions,
-            textureBindGroup: GPUBindGroup,
+            textureBindGroup: GpuCharacterBindings,
             flipX: boolean,
-        } | null,
-        commandEncoder: GPUCommandEncoder,
-        viewportDepthTextureView: GPUTextureView,
+        },
     }) {
-        const renderPassEncoder = commandEncoder.beginRenderPass({
-            label: "character diffuse render pass",
-
-            colorAttachments: [
-                {
-                    loadOp: "clear",
-                    storeOp: "store",
-                    view: this.context.getCurrentTexture().createView(),
-                },
-            ],
-
-            depthStencilAttachment: {
-                depthClearValue: 1,
-                depthLoadOp: "clear",
-                depthStoreOp: "store",
-                view: viewportDepthTextureView,
-            },
-        });
-
-        if (quad !== null) {
-            const {x, y, width, height} = quad.rect;
-            const modelMat = mat4.translation([x, y, 0]);
-            mat4.scale(modelMat, [width * (quad.flipX ? -1 : 1), -height, 1], modelMat);
-
-            this.device.queue.writeBuffer(this.uniformsBuffer, 0, viewProjMat);
-            this.device.queue.writeBuffer(this.uniformsBuffer, 64, modelMat);
-
-            renderPassEncoder.setPipeline(this.pipeline);
-            renderPassEncoder.setVertexBuffer(0, this.vertBuffer);
-            renderPassEncoder.setBindGroup(0, this.uniformsBindGroup);
-            renderPassEncoder.setBindGroup(1, quad.textureBindGroup);
-            renderPassEncoder.draw(6);
-        }
-
-        renderPassEncoder.end();
+        renderPassEncoder.setBindGroup(1, quad.textureBindGroup.bindGroup);
+        renderPassEncoder.draw(6);
     }
 
     destroy() {
         this.vertBuffer.destroy();
-        this.uniformsBuffer.destroy();
     }
 }

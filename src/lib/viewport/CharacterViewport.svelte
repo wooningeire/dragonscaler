@@ -42,8 +42,8 @@ GpuViewportManager.mount({
 $effect(() => {
     manager?.draw({
         camera,
-        character: displayCharacters[0],
-        positionX: store.characterManager.positionsX[0],
+        characters: displayCharacters,
+        positionsX: store.characterManager.positionsX,
     });
 });
 </script>

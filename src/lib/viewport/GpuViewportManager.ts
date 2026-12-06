@@ -2,7 +2,11 @@ import { onMount } from "svelte";
 import type { Character } from "../character/Character.svelte";
 import type { Camera } from "./Camera.svelte";
 import { GpuCharacterRenderManager } from "./character-render/GpuCharacterRenderManager";
-import { GpuCharacterTexturesManager } from "./character-textures/GpuCharacterTexturesManager";
+import { GpuCharacterBindings, GpuCharacterTexturesManager } from "./character-textures/GpuCharacterTexturesManager";
+import { GpuUniformsManager } from "./uniforms/GpuUniformsManager";
+import { mat4 } from "wgpu-matrix";
+import type { Dimensions } from "#lib/character/CharacterImage.svelte.ts";
+import type { Point } from "#lib/character/measurement/Point.ts";
 
 export class GpuViewportManager {
     private readonly canvas: HTMLCanvasElement;
@@ -13,6 +17,7 @@ export class GpuViewportManager {
     private configuredWidthPx = 0;
     private configuredHeightPx = 0;
 
+    private readonly uniformsManager: GpuUniformsManager;
     private readonly characterTexturesManager: GpuCharacterTexturesManager;
     private readonly characterRenderManager: GpuCharacterRenderManager;
     private depthTexture: GPUTexture;
@@ -33,14 +38,17 @@ export class GpuViewportManager {
         this.format = format;
         this.context = context;
 
+        const uniformsManager = new GpuUniformsManager({device});
+        this.uniformsManager = uniformsManager;
+
         const characterTexturesManager = new GpuCharacterTexturesManager({device});
         this.characterTexturesManager = characterTexturesManager;
 
         this.characterRenderManager = new GpuCharacterRenderManager({
-            context,
             device,
             format,
             textureBindGroupLayout: characterTexturesManager.textureBindGroupLayout,
+            uniformsBindGroupLayout: uniformsManager.uniformsBindGroupLayout,
         });
 
         this.depthTexture = this.device.createTexture({
@@ -98,7 +106,10 @@ export class GpuViewportManager {
     }
 
     destroy() {
+        this.uniformsManager.destroy();
         this.characterRenderManager.destroy();
+        this.characterTexturesManager.destroy();
+
         this.depthTexture.destroy();
         this.context.unconfigure();
         this.device.destroy();
@@ -140,17 +151,58 @@ export class GpuViewportManager {
 
     async draw({
         camera,
-        character,
-        positionX,
+        characters,
+        positionsX,
     }: {
         camera: Camera,
-        character: Character,
-        positionX: number,
+        characters: Character[],
+        positionsX: number[],
     }) {
         const version = ++this.drawVersion;
-        const viewProjMat = camera.viewProjMat;
-        let quad = null;
-        if (character !== undefined && positionX !== undefined) {
+
+        const commandEncoder = this.device.createCommandEncoder({
+            label: "command encoder",
+        });
+
+        this.uniformsManager.writeCamera(camera);
+        
+        const viewportDepthTextureView = this.depthTexture.createView();
+        const renderPassEncoder = commandEncoder.beginRenderPass({
+            label: "character diffuse render pass",
+
+            colorAttachments: [
+                {
+                    loadOp: "clear",
+                    storeOp: "store",
+                    view: this.context.getCurrentTexture().createView(),
+                },
+            ],
+
+            depthStencilAttachment: {
+                depthClearValue: 1,
+                depthLoadOp: "clear",
+                depthStoreOp: "store",
+                view: viewportDepthTextureView,
+            },
+        });
+
+        renderPassEncoder.setPipeline(this.characterRenderManager.pipeline);
+        renderPassEncoder.setVertexBuffer(0, this.characterRenderManager.vertBuffer);
+
+        renderPassEncoder.setBindGroup(0, this.uniformsManager.uniformsBindGroup);
+        this.device.queue.writeBuffer(this.uniformsManager.uniformsBuffer, 0, camera.viewProjMat);
+
+        for (let i = 0; i < characters.length; i++) {
+            const character = characters[i];
+            const positionX = positionsX[i];
+
+
+            let quad: {
+                rect: Point & Dimensions,
+                textureBindGroup: GpuCharacterBindings,
+                flipX: boolean,
+            } | null = null;
+
             const {anchor, image, scaleFac: height, viewportWidth: width} = character;
             const top = (1 - anchor.y) * height;
             if (
@@ -159,7 +211,7 @@ export class GpuViewportManager {
                 && Number.isFinite(width) && width > 0
                 && Number.isFinite(height) && height > 0
             ) {
-                const textureBindGroup = await this.characterTexturesManager.getCharacterTextureBindGroup(image);
+                const textureBindGroup = await this.characterTexturesManager.getOrCreateCharacterTextureBindings(character);
                 if (version !== this.drawVersion) return;
 
                 quad = {
@@ -168,18 +220,24 @@ export class GpuViewportManager {
                     flipX: image?.flippedHorizontally ?? false,
                 };
             }
+
+            if (quad !== null) {
+                const {x, y, width, height} = quad.rect;
+                const modelMat = mat4.translation([x, y, 0]);
+                mat4.scale(modelMat, [quad.flipX ? 1 - width : width, -height, 1], modelMat);
+
+                this.device.queue.writeBuffer(quad.textureBindGroup.uniformsBuffer, 0, modelMat);
+                
+                this.characterRenderManager.draw({
+                    quad,
+                    renderPassEncoder,
+                });
+            }
+            
         }
 
-        const commandEncoder = this.device.createCommandEncoder({
-            label: "command encoder",
-        });
+        renderPassEncoder.end();
 
-        this.characterRenderManager.draw({
-            viewProjMat,
-            quad,
-            commandEncoder,
-            viewportDepthTextureView: this.depthTexture.createView(),
-        });
         this.device.queue.submit([commandEncoder.finish()]);
     }
 }
