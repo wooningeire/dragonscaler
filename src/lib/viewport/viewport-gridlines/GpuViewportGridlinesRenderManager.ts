@@ -36,7 +36,7 @@ export class GpuViewportOverlaysRenderManager {
                     {
                         format,
                         blend: {
-                            color: {srcFactor: "one-minus-dst-alpha", dstFactor: "one"},
+                            color: {srcFactor: "dst", dstFactor: "one-minus-src-alpha"},
                             alpha: {srcFactor: "one-minus-dst-alpha", dstFactor: "one"},
                         },
                     },
