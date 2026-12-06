@@ -30,7 +30,7 @@ export class GpuUniformsManager {
 
         const uniformsBuffer = device.createBuffer({
             label: "uniforms buffer",
-            size: 64 + 4 + 12,
+            size: 64 + 4 + 4 + 8,
             usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
         });
         this.uniformsBuffer = uniformsBuffer;
@@ -50,7 +50,13 @@ export class GpuUniformsManager {
 
     writeCamera(camera: Camera) {
         this.device.queue.writeBuffer(this.uniformsBuffer, 0, camera.viewProjMat);
-        this.device.queue.writeBuffer(this.uniformsBuffer, 64, new Float32Array([camera.heightM]));
+        const viewInvMat = camera.viewInvMat;
+        this.device.queue.writeBuffer(this.uniformsBuffer, 64, new Float32Array([
+            camera.heightM,
+            0, // padding
+            viewInvMat[12],
+            viewInvMat[13],
+        ]));
     }
 
     destroy() {

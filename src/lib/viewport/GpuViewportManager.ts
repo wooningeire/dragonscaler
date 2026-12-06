@@ -8,6 +8,7 @@ import { mat4 } from "wgpu-matrix";
 import type { Dimensions } from "#lib/character/CharacterImage.svelte.ts";
 import type { Point } from "#lib/character/measurement/Point.ts";
 import type { GpuCharacterBindings } from "./character-textures/GpuCharacterBindings.svelte";
+import { GpuViewportOverlaysRenderManager } from "./viewport-gridlines/GpuViewportGridlinesRenderManager";
 
 export class GpuViewportManager {
     private readonly canvas: HTMLCanvasElement;
@@ -21,6 +22,7 @@ export class GpuViewportManager {
     private readonly uniformsManager: GpuUniformsManager;
     private readonly characterTexturesManager: GpuCharacterTexturesManager;
     private readonly characterRenderManager: GpuCharacterRenderManager;
+    private readonly overlaysRenderManager: GpuViewportOverlaysRenderManager;
     private depthTexture: GPUTexture;
 
     private constructor({
@@ -49,6 +51,11 @@ export class GpuViewportManager {
             device,
             format,
             textureBindGroupLayout: characterTexturesManager.textureBindGroupLayout,
+            uniformsBindGroupLayout: uniformsManager.uniformsBindGroupLayout,
+        });
+        this.overlaysRenderManager = new GpuViewportOverlaysRenderManager({
+            device,
+            format,
             uniformsBindGroupLayout: uniformsManager.uniformsBindGroupLayout,
         });
 
@@ -191,7 +198,6 @@ export class GpuViewportManager {
         renderPassEncoder.setVertexBuffer(0, this.characterRenderManager.vertBuffer);
 
         renderPassEncoder.setBindGroup(0, this.uniformsManager.uniformsBindGroup);
-        this.device.queue.writeBuffer(this.uniformsManager.uniformsBuffer, 0, camera.viewProjMat);
 
         for (let i = 0; i < characters.length; i++) {
             const character = characters[i];
@@ -246,6 +252,10 @@ export class GpuViewportManager {
             
         }
 
+        this.overlaysRenderManager.draw({
+            renderPassEncoder,
+            uniformsBindGroup: this.uniformsManager.uniformsBindGroup,
+        });
         renderPassEncoder.end();
 
         this.device.queue.submit([commandEncoder.finish()]);
