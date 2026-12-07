@@ -1,5 +1,5 @@
 <script lang="ts">
-import { store } from "#lib/Store.svelte";
+import { store } from "#lib/Store.svelte.ts";
 import Button from "#lib/components/Button.svelte";
 import Slider from "#lib/components/Slider.svelte";
     import CharacterCarousel from "./CharacterCarousel.svelte";
@@ -51,6 +51,14 @@ const currentAccountAvatarUrl = $derived(store.databaseStore.currentAccountAvata
             max={1}
             step={0.01}
             bind:value={store.characterManager.spacingFac}
+        />
+
+        <Slider
+            label="Silhouette fac"
+            min={0}
+            max={1}
+            step={0.01}
+            bind:value={store.accentSilhouetteFac}
         />
     </user-controls>
 

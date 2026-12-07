@@ -33,7 +33,7 @@ let {
 <style lang="scss">
 $bg-col: oklch(1 0 0 / 0.75);
 $bg-stripe-col: oklch(0.975 0.02 160 / 0.75);
-$inset-box-shadow: 0 1em 2em oklch(0.9 0.15 160 / 0.5) inset;
+$inset-box-shadow: 0 -0.5em 2em oklch(0.9 0.15 160 / 0.5) inset;
 
 
 button {

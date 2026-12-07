@@ -27,6 +27,7 @@ $effect(() => {
         camera,
         characters: displayCharacters,
         positionsX: store.characterManager.positionsX,
+        accentSilhouetteFac: store.accentSilhouetteFac,
     });
 });
 </script>

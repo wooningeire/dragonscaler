@@ -15,15 +15,17 @@ let {
     disabled?: boolean
 } = $props();
 
+const id = $props.id();
+
 </script>
 
 <div class="slider-container" class:disabled>
     {#if label}
-        <label for="slider">{label}</label>
+        <label for={id}>{label}</label>
     {/if}
     <input 
         type="range" 
-        id="slider" 
+        {id}
         {min} 
         {max} 
         {step} 
@@ -45,10 +47,5 @@ let {
             opacity: 0.5;
             pointer-events: none;
         }
-    }
-    label {
-        font-size: 0.85rem;
-        font-weight: 500;
-        user-select: none;
     }
 </style>

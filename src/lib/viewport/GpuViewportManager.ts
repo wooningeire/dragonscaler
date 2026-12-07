@@ -161,10 +161,12 @@ export class GpuViewportManager {
         camera,
         characters,
         positionsX,
+        accentSilhouetteFac,
     }: {
         camera: Camera,
         characters: Character[],
         positionsX: number[],
+        accentSilhouetteFac: number,
     }) {
         const version = ++this.drawVersion;
 
@@ -172,7 +174,10 @@ export class GpuViewportManager {
             label: "command encoder",
         });
 
-        this.uniformsManager.writeCamera(camera);
+        this.uniformsManager.writeViewport({
+            camera,
+            accentSilhouetteFac,
+        });
         
         const viewportDepthTextureView = this.depthTexture.createView();
         const renderPassEncoder = commandEncoder.beginRenderPass({
@@ -242,7 +247,7 @@ export class GpuViewportManager {
                 }
 
                 this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 0, modelMat);
-                this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 64, new Float32Array([character.sortingAltitude]));
+                this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 76, new Float32Array([character.sortingAltitude]));
                 
                 this.characterRenderManager.draw({
                     quad,

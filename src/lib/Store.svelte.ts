@@ -26,6 +26,8 @@ export class Store {
     readonly cameraOrbit = new CameraOrbit();
     readonly camera = new Camera(this.cameraOrbit, this.viewportDimsPx);
 
+    accentSilhouetteFac = $state(0);
+
     async loadCharacters() {
         this.characterManager.characters = await this.databaseStore.loadCharacterData();
     }

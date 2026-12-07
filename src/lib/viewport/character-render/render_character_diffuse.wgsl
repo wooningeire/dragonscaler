@@ -6,10 +6,12 @@
 struct Uniforms {
     view_proj_mat: mat4x4f,
     camera_height_m: f32,
+    accent_silhouette_fac: f32,
 }
 
 struct CharacterUniforms {
     model_mat: mat4x4f,
+    accent_color: vec3f,
     sorting_altitude: f32,
 }
 
@@ -49,5 +51,10 @@ fn frag(
         * smoothstep(400, 100, height_in_frame_frac);
     if texture_color.a == 0 { discard; }
 
-    return vec4f(texture_color.rgb * texture_color.a, texture_color.a);
+    let color = mix(
+        texture_color.rgb,
+        character_uniforms.accent_color,
+        uniforms.accent_silhouette_fac,
+    );
+    return vec4f(color * texture_color.a, texture_color.a);
 }

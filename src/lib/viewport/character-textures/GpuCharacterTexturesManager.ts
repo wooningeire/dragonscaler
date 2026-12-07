@@ -1,7 +1,7 @@
 import type { Character } from "#lib/character/Character.svelte.ts";
 import { GpuCharacterBindings } from "./GpuCharacterBindings.svelte";
 
-const DEFAULT_PLACEHOLDER_COLOR = 0xe6e6e6;
+const DEFAULT_ACCENT_COLOR = 0xe6e6e6;
 const PLACEHOLDER_ALPHA = 63;
 
 
@@ -98,13 +98,19 @@ export class GpuCharacterTexturesManager {
 
         const uniformsBuffer = this.device.createBuffer({
             label: "character uniforms buffer",
-            size: 64 + 4 + 12,
+            size: 64 + 12 + 4,
             usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
         });
+        const accentColor = character.imageAccentColor ?? DEFAULT_ACCENT_COLOR;
+        this.device.queue.writeBuffer(uniformsBuffer, 64, new Float32Array([
+            ((accentColor >> 16) & 0xff) / 255,
+            ((accentColor >> 8) & 0xff) / 255,
+            (accentColor & 0xff) / 255,
+        ]));
 
         const bindings = new GpuCharacterBindings({
             device: this.device,
-            texture: this.createPlaceholderTexture(character.imageAccentColor ?? DEFAULT_PLACEHOLDER_COLOR),
+            texture: this.createPlaceholderTexture(accentColor),
             uniformsBuffer,
             sampler: this.sampler,
             bindGroupLayout: this.textureBindGroupLayout,

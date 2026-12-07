@@ -48,12 +48,19 @@ export class GpuUniformsManager {
         this.uniformsBindGroup = uniformsBindGroup;
     }
 
-    writeCamera(camera: Camera) {
+    writeViewport({
+        camera,
+        accentSilhouetteFac,
+    }: {
+        camera: Camera,
+        accentSilhouetteFac: number,
+    }) {
         this.device.queue.writeBuffer(this.uniformsBuffer, 0, camera.viewProjMat);
+
         const viewInvMat = camera.viewInvMat;
         this.device.queue.writeBuffer(this.uniformsBuffer, 64, new Float32Array([
             camera.heightM,
-            0, // padding
+            accentSilhouetteFac,
             viewInvMat[12],
             viewInvMat[13],
         ]));
