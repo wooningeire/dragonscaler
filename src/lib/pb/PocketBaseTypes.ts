@@ -42,6 +42,7 @@ export type CharacterMeasurementRecord = {
 
 export type ReferenceImageRecord = {
     image: string,
+    accent_color?: string | null,
     caption?: string,
     anchor_point?: Point,
     /** Bottom-up normalized image coordinate. */

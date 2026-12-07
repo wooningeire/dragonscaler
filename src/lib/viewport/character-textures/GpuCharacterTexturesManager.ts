@@ -1,10 +1,14 @@
 import type { Character } from "#lib/character/Character.svelte.ts";
 import { GpuCharacterBindings } from "./GpuCharacterBindings.svelte";
 
+const DEFAULT_PLACEHOLDER_COLOR = 0xe6e6e6;
+const PLACEHOLDER_ALPHA = 63;
+
+
 export class GpuCharacterTexturesManager {
     private readonly device: GPUDevice;
 
-    private readonly placeholderTexture: GPUTexture;
+    private readonly placeholderTextures = new Map<number, GPUTexture>();
     private readonly sampler: GPUSampler;
     readonly textureBindGroupLayout: GPUBindGroupLayout;
 
@@ -51,19 +55,31 @@ export class GpuCharacterTexturesManager {
                 },
             ],
         });
-        
-        const placeholderTexture = this.device.createTexture({
+    }
+
+
+    private createPlaceholderTexture(color: number) {
+        const existingTexture = this.placeholderTextures.get(color);
+        if (existingTexture !== undefined) return existingTexture;
+
+        const texture = this.device.createTexture({
             size: [1, 1],
             format: "rgba8unorm",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
         });
-        device.queue.writeTexture(
-            {texture: placeholderTexture},
-            new Uint8Array([230, 230, 230, 255]),
+        this.device.queue.writeTexture(
+            {texture},
+            new Uint8Array([
+                (color >> 16) & 0xff,
+                (color >> 8) & 0xff,
+                color & 0xff,
+                PLACEHOLDER_ALPHA,
+            ]),
             {bytesPerRow: 4},
             [1, 1],
         );
-        this.placeholderTexture = placeholderTexture;
+        this.placeholderTextures.set(color, texture);
+        return texture;
     }
 
 
@@ -88,7 +104,7 @@ export class GpuCharacterTexturesManager {
 
         const bindings = new GpuCharacterBindings({
             device: this.device,
-            texture: this.placeholderTexture,
+            texture: this.createPlaceholderTexture(character.imageAccentColor ?? DEFAULT_PLACEHOLDER_COLOR),
             uniformsBuffer,
             sampler: this.sampler,
             bindGroupLayout: this.textureBindGroupLayout,
@@ -112,6 +128,9 @@ export class GpuCharacterTexturesManager {
 
 
     destroy() {
-        this.placeholderTexture.destroy();
+        for (const texture of this.placeholderTextures.values()) {
+            texture.destroy();
+        }
+        this.placeholderTextures.clear();
     }
 }

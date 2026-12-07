@@ -15,6 +15,8 @@ export class Character {
 
     image: CharacterImage | null = $state()!;
     imageDimensions: Dimensions | null = $state(null);
+    /** as a 24-bit sRGB color */
+    readonly imageAccentColor: number | null;
     name: string = $state()!;
     anchor: Point = $state()!; // in image [0, 1] uv coordinates
     measurements: Baseline[] = $state([]);
@@ -66,6 +68,7 @@ export class Character {
         id = null,
         image = null,
         imageDimensions = image?.dimensions ?? null,
+        imageAccentColor = null,
         name = "",
         anchor,
         center,
@@ -83,6 +86,7 @@ export class Character {
         id?: string | null,
         image?: CharacterImage | null,
         imageDimensions?: Dimensions | null,
+        imageAccentColor?: number | null,
         name?: string,
         anchor?: Point,
         /** @deprecated Use anchor. Kept for PocketBase center_point compatibility. */
@@ -101,6 +105,7 @@ export class Character {
         this.id = id;
         this.image = image;
         this.imageDimensions = imageDimensions;
+        this.imageAccentColor = imageAccentColor;
         this.name = name;
         this.anchor = anchor ?? center ?? {x: 0.5, y: 0};
         this.measurements = measurements === undefined || measurements.length === 0
@@ -273,6 +278,7 @@ export class Character {
             imageDimensions: this.imageDimensions === null
                 ? null
                 : {...this.imageDimensions},
+            imageAccentColor: this.imageAccentColor,
             name: this.name,
             anchor: {...this.anchor},
             measurements: this.measurements.map(measurement => measurement.clone()),

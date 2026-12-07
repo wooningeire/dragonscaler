@@ -1,9 +1,10 @@
 import {clamp} from "#lib/math.ts";
 
 
-const N_SAMPLES_IN_DIRECTION = 25;
+const N_SAMPLES_IN_DIRECTION = 125;
 
-const N_KMEANS_CLUSTERS = 4;
+const N_KMEANS_CLUSTERS = 5;
+const N_MAX_KMEANS_ITERATIONS = 512;
 const KMEANS_STOP_TOLERANCE = 1e-6;
 
 const srgbToOklab = (rgb: number[]) => {
@@ -133,6 +134,7 @@ export const findAccent = (bitmap: ImageBitmap) => {
     takeClusterAverages(centroids, clusterSizes);
 
     // iteration
+    let nIterations = 0;
     while (true) {
         const newCentroids = Array(N_KMEANS_CLUSTERS).fill(undefined).map(() => [0, 0, 0]);
         const newClusterSizes = Array(N_KMEANS_CLUSTERS).fill(undefined).map(() => 0);
@@ -143,7 +145,7 @@ export const findAccent = (bitmap: ImageBitmap) => {
         takeClusterAverages(newCentroids, newClusterSizes);
 
 
-        let maxCentroidChange = Infinity;
+        let maxCentroidChange = 0;
         for (let clusterIndex = 0; clusterIndex < N_KMEANS_CLUSTERS; clusterIndex++) {
             const centroidChange = sqDiffOfSamples(newCentroids[clusterIndex], centroids[clusterIndex]);
 
@@ -155,6 +157,9 @@ export const findAccent = (bitmap: ImageBitmap) => {
         clusterSizes = newClusterSizes;
 
         if (maxCentroidChange < KMEANS_STOP_TOLERANCE) break;
+
+        nIterations++;
+        if (nIterations >= N_MAX_KMEANS_ITERATIONS) break;
     }
 
 

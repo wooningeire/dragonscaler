@@ -109,6 +109,7 @@ export class DatabaseStore {
                 form,
                 referenceImagesById,
             );
+            const accentColor = referenceImage?.accent_color ?? "";
             const ownerIdentities = this.resolveCharacterIdentities(
                 characterData.owner_identity_ids ?? [],
                 identitiesById,
@@ -163,6 +164,9 @@ export class DatabaseStore {
                 id: characterData.id,
                 image: null,
                 imageDimensions: this.referenceImageDimensions(referenceImage),
+                imageAccentColor: /^[0-9a-f]{6}$/i.test(accentColor)
+                    ? Number.parseInt(accentColor, 16)
+                    : null,
                 name: characterData.name,
                 anchor,
                 shoulderY,
