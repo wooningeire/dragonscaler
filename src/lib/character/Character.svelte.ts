@@ -71,7 +71,6 @@ export class Character {
         imageAccentColor = null,
         name = "",
         anchor,
-        center,
         shoulderY = null,
         baseline = new Baseline(),
         measurements,
@@ -89,8 +88,6 @@ export class Character {
         imageAccentColor?: number | null,
         name?: string,
         anchor?: Point,
-        /** @deprecated Use anchor. Kept for PocketBase center_point compatibility. */
-        center?: Point,
         shoulderY?: number | null,
         baseline?: Baseline,
         measurements?: Baseline[],
@@ -107,7 +104,7 @@ export class Character {
         this.imageDimensions = imageDimensions;
         this.imageAccentColor = imageAccentColor;
         this.name = name;
-        this.anchor = anchor ?? center ?? {x: 0.5, y: 0};
+        this.anchor = anchor ?? {x: 0.5, y: 0};
         this.measurements = measurements === undefined || measurements.length === 0
             ? [baseline]
             : measurements;
