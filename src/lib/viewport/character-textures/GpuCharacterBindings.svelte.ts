@@ -1,8 +1,11 @@
+import type { Character } from "#lib/character/Character.svelte.ts";
+import { findAccent } from "#lib/character/image/accent-k-means.ts";
 
 export class GpuCharacterBindings {
     private readonly device: GPUDevice;
     private readonly sampler: GPUSampler;
     private readonly bindGroupLayout: GPUBindGroupLayout;
+    private readonly character: Character;
 
     texture: GPUTexture;
     readonly characterUniformsBuffer: GPUBuffer;
@@ -15,12 +18,14 @@ export class GpuCharacterBindings {
         uniformsBuffer,
         sampler,
         bindGroupLayout,
+        character,
     }: {
         device: GPUDevice,
         texture: GPUTexture,
         uniformsBuffer: GPUBuffer,
         sampler: GPUSampler,
         bindGroupLayout: GPUBindGroupLayout,
+        character: Character,
     }) {
         this.device = device;
         this.texture = texture;
@@ -45,6 +50,8 @@ export class GpuCharacterBindings {
                 },
             ],
         });
+
+        this.character = character;
     }
 
     async setTextureToFile(file: File) {

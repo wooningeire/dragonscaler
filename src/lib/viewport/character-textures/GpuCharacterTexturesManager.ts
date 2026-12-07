@@ -92,6 +92,7 @@ export class GpuCharacterTexturesManager {
             uniformsBuffer,
             sampler: this.sampler,
             bindGroupLayout: this.textureBindGroupLayout,
+            character,
         });
         
 

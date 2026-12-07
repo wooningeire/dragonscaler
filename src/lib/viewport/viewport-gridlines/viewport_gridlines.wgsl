@@ -29,7 +29,7 @@ fn vert(
     );
 
 
-    let spacing: f32 = nearest_power_of_2(uniforms.camera_height_m / 12);
+    let spacing: f32 = nearest_power_of_2(uniforms.camera_height_m / 20);
     let line_pos_in_current_direction = (f32(line_index_in_current_direction) - f32(n_lines_in_direction_half)) * spacing;
     let line_pos_in_transverse_direction = select(-1f, 1f, vertex_index % 2 == 0) * f32(n_lines_in_direction_half) * spacing;
     let pos_from_center = select(

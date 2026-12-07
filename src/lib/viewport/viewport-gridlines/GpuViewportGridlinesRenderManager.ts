@@ -1,7 +1,7 @@
 import gridlinesShader from "./viewport_gridlines.wgsl?raw";
 
 const N_LINES_IN_DIRECTION_HALF = 75;
-const VERTEX_COUNT = (2 * N_LINES_IN_DIRECTION_HALF + 1) * 2 * 2;
+const N_VERTICES = (2 * N_LINES_IN_DIRECTION_HALF + 1) * 2 * 2;
 
 export class GpuViewportOverlaysRenderManager {
     private readonly pipeline: GPURenderPipeline;
@@ -60,6 +60,6 @@ export class GpuViewportOverlaysRenderManager {
     }) {
         renderPassEncoder.setPipeline(this.pipeline);
         renderPassEncoder.setBindGroup(0, uniformsBindGroup);
-        renderPassEncoder.draw(VERTEX_COUNT);
+        renderPassEncoder.draw(N_VERTICES);
     }
 }
