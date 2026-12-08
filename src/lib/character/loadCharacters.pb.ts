@@ -21,6 +21,7 @@ import {
     type LegacyBaselineRecord,
     type ReferenceImageRecord,
 } from "./CharacterRecords.ts";
+import { parseAffineMat } from "./AffineMat.ts";
 import {
     identitySummary,
     legacyIdentitySummary,
@@ -199,7 +200,6 @@ export const loadCharacters = async (pb: PocketBase) => {
             ownerIdentities.push(legacyIdentitySummary(legacyOwner));
         }
 
-        const anchor = referenceImage?.anchor_point ?? {x: 0.5, y: 0};
         const storedMeasurements = referenceImage?.measurements ?? [];
         const hasStoredMeasurements = storedMeasurements.length > 0;
         const measurements = hasStoredMeasurements
@@ -220,12 +220,24 @@ export const loadCharacters = async (pb: PocketBase) => {
                 referenceSizingMethod: referenceImage?.reference_sizing_method,
                 pixelMeasurementPx: referenceImage?.pixel_measurement_px ?? null,
             })];
-        const shoulderY = hasStoredMeasurements
-            ? null
-            : normalizeShoulderY({
+        let shoulderMeasurementId = referenceImage?.shoulder_measurement_id ?? null;
+        if (!hasStoredMeasurements) {
+            const ground = referenceImage?.anchor_point ?? {x: 0.5, y: 0};
+            const shoulderY = normalizeShoulderY({
                 shoulderY: referenceImage?.shoulder_y,
-                groundY: anchor.y,
+                groundY: ground.y,
             });
+            if (shoulderY !== null) {
+                const shoulderMeasurement = new Baseline({
+                    points: [ground, {x: ground.x, y: shoulderY}],
+                    descriptor: "to shoulder",
+                    targetLength: measurements[0].targetLength,
+                    measurementUnit: measurements[0].measurementUnit,
+                });
+                measurements.push(shoulderMeasurement);
+                shoulderMeasurementId = shoulderMeasurement.id;
+            }
+        }
         const character = new Character({
             id: characterData.id,
             image: null,
@@ -234,15 +246,12 @@ export const loadCharacters = async (pb: PocketBase) => {
                 ? Number.parseInt(accentColor, 16)
                 : null,
             name: characterData.name,
-            anchor,
-            shoulderY,
+            transform: parseAffineMat(form?.transform),
             measurements,
             referenceMeasurementId: hasStoredMeasurements
                 ? referenceImage?.reference_measurement_id
                 : measurements[0].id,
-            shoulderMeasurementId: hasStoredMeasurements
-                ? referenceImage?.shoulder_measurement_id
-                : null,
+            shoulderMeasurementId,
             formId: form?.id ?? null,
             referenceImageIds: form?.reference_image_ids ?? [],
             ownerIdentities,

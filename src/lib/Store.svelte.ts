@@ -37,7 +37,11 @@ export class Store {
     }
 
     centeredCameraPosition(character: Character) {
-        const {viewportWidth: width, scaleFac: height} = character;
+        const modelMat = character.modelMat;
+        if (modelMat === null) return null;
+
+        const width = Math.abs(modelMat[0]) + Math.abs(modelMat[4]);
+        const height = Math.abs(modelMat[1]) + Math.abs(modelMat[5]);
         const {top, right, bottom, left} = this.viewportInsetsPx;
         const focusWidthPx = Math.max(1, this.viewportDimsPx.width - left - right);
         const focusHeightPx = Math.max(1, this.viewportDimsPx.height - top - bottom);
@@ -52,15 +56,17 @@ export class Store {
         );
 
         return {
-            // TODO remove indexof
-            x: this.characterManager.positionsX[this.characterManager.characters.indexOf(character)] + width * 0.5 - offsetX,
-            y: (0.5 - character.anchor.y) * height - offsetY,
+            x: modelMat[12] + (modelMat[0] + modelMat[4]) * 0.5 - offsetX,
+            y: modelMat[13] + (modelMat[1] + modelMat[5]) * 0.5 - offsetY,
             scalePxPerMeter,
         };
     }
 
     focusCharacter(character: Character) {
-        const {x, y, scalePxPerMeter} = store.centeredCameraPosition(character);
+        const position = this.centeredCameraPosition(character);
+        if (position === null) return;
+
+        const {x, y, scalePxPerMeter} = position;
         const radius = this.cameraOrbit.radius * (this.camera.scalePxPerMeter / scalePxPerMeter);
         this.cameraOrbit.moveTo(new Float32Array([x, y, 0]), radius, {
             duration: 500,

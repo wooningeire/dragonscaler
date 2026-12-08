@@ -1,4 +1,5 @@
 import type { PocketbaseCommonRecord } from "#lib/pb/PocketBaseTypes.ts";
+import type { AffineMat } from "./AffineMat.ts";
 import type { Point } from "./measurement/Point.ts";
 import type { MeasurementUnit } from "./measurement/measurementUnits.ts";
 import type { ReferenceSizingMethod } from "./measurement/referenceSizing.ts";
@@ -32,6 +33,7 @@ export type ReferenceImageRecord = {
     image: string,
     accent_color?: string | null,
     caption?: string,
+    /** Legacy start point for shoulder measurements. */
     anchor_point?: Point,
     /** Bottom-up normalized image coordinate. */
     shoulder_y?: number | null,
@@ -54,6 +56,7 @@ export type CharacterFormRecord = {
     is_default?: boolean,
     length_meters?: number,
     length_unit?: MeasurementUnit,
+    transform?: AffineMat | null,
     reference_image_ids?: string[],
 } & PocketbaseCommonRecord;
 

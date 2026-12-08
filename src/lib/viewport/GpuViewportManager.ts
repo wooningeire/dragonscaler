@@ -4,10 +4,6 @@ import type { Camera } from "./Camera.svelte";
 import { GpuCharacterRenderManager } from "./character-render/GpuCharacterRenderManager";
 import { GpuCharacterTexturesManager } from "./character-textures/GpuCharacterTexturesManager";
 import { GpuUniformsManager } from "./uniforms/GpuUniformsManager";
-import { mat4 } from "wgpu-matrix";
-import type { Dimensions } from "#lib/character/CharacterImage.svelte.ts";
-import type { Point } from "#lib/character/measurement/Point.ts";
-import type { GpuCharacterBindings } from "./character-textures/GpuCharacterBindings.svelte";
 import { GpuViewportOverlaysRenderManager } from "./viewport-gridlines/GpuViewportGridlinesRenderManager";
 
 export class GpuViewportManager {
@@ -160,12 +156,10 @@ export class GpuViewportManager {
     draw({
         camera,
         characters,
-        positionsX,
         accentSilhouetteFac,
     }: {
         camera: Camera,
         characters: Character[],
-        positionsX: number[],
         accentSilhouetteFac: number,
     }) {
         const version = ++this.drawVersion;
@@ -204,57 +198,20 @@ export class GpuViewportManager {
 
         renderPassEncoder.setBindGroup(0, this.uniformsManager.uniformsBindGroup);
 
-        for (let i = 0; i < characters.length; i++) {
-            const character = characters[i];
-            const positionX = positionsX[i];
+        for (const character of characters) {
+            const modelMat = character.modelMat;
+            if (modelMat === null) continue;
 
+            const textureBindings = this.characterTexturesManager.getOrCreateCharacterTextureBindings(character);
+            if (version !== this.drawVersion) return;
 
-            let quad: {
-                rect: Point & Dimensions,
-                textureBindings: GpuCharacterBindings,
-                flipX: boolean,
-            } | null = null;
+            this.device.queue.writeBuffer(textureBindings.characterUniformsBuffer, 0, modelMat);
+            this.device.queue.writeBuffer(textureBindings.characterUniformsBuffer, 76, new Float32Array([character.sortingAltitude]));
 
-            const {anchor, image, scaleFac: height, viewportWidth: width} = character;
-            const top = (1 - anchor.y) * height;
-            if (
-                Number.isFinite(positionX)
-                && Number.isFinite(top)
-                && Number.isFinite(width) && width > 0
-                && Number.isFinite(height) && height > 0
-            ) {
-                const textureBindings = this.characterTexturesManager.getOrCreateCharacterTextureBindings(character);
-                if (version !== this.drawVersion) return;
-
-                quad = {
-                    rect: {x: positionX, y: top, width, height},
-                    textureBindings,
-                    flipX: image?.flippedHorizontally ?? false,
-                };
-            }
-
-            if (quad !== null) {
-                const {x, y, width, height} = quad.rect;
-
-                const modelMat = mat4.identity();
-                if (quad.flipX) {
-                    mat4.translate(modelMat, [x + width, y, 0], modelMat);
-                    mat4.scale(modelMat, [-width, -height, 1], modelMat);
-                }
-                else {
-                    mat4.translate(modelMat, [x, y, 0], modelMat);
-                    mat4.scale(modelMat, [width, -height, 1], modelMat);
-                }
-
-                this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 0, modelMat);
-                this.device.queue.writeBuffer(quad.textureBindings.characterUniformsBuffer, 76, new Float32Array([character.sortingAltitude]));
-                
-                this.characterRenderManager.draw({
-                    quad,
-                    renderPassEncoder,
-                });
-            }
-            
+            this.characterRenderManager.draw({
+                textureBindings,
+                renderPassEncoder,
+            });
         }
 
         this.overlaysRenderManager.draw({

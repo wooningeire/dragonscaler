@@ -3,6 +3,7 @@ import { store } from "#lib/Store.svelte.ts";
 import Button from "#lib/components/Button.svelte";
 import Slider from "#lib/components/Slider.svelte";
     import CharacterCarousel from "./CharacterCarousel.svelte";
+    import CharacterEditMenu from "./CharacterEditMenu.svelte";
 import DiscordSignin from "./DiscordSignin.svelte";
 
 const currentAccountName = $derived(store.databaseStore.currentAccountName());
@@ -46,14 +47,6 @@ const currentAccountAvatarUrl = $derived(store.databaseStore.currentAccountAvata
         </label>
 
         <Slider
-            label="Spacing"
-            min={0}
-            max={1}
-            step={0.01}
-            bind:value={store.characterManager.spacingFac}
-        />
-
-        <Slider
             label="Silhouette fac"
             min={0}
             max={1}
@@ -64,7 +57,11 @@ const currentAccountAvatarUrl = $derived(store.databaseStore.currentAccountAvata
 
     <separator-></separator->
 
-    <CharacterCarousel />
+    {#if store.characterManager.editingCharacter === null}
+        <CharacterCarousel />
+    {:else}
+        <CharacterEditMenu />
+    {/if}
 </controls-dock>
 
 <style lang="scss">

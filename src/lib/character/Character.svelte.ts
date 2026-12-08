@@ -1,7 +1,9 @@
+import { mat4 } from "wgpu-matrix";
 import type {
     CharacterImage,
     Dimensions,
 } from "./CharacterImage.svelte";
+import type { AffineMat } from "./AffineMat.ts";
 import type { IdentitySummary } from "./Identity";
 import type { Point } from "./measurement/Point";
 import { Baseline } from "./measurement/Baseline.svelte";
@@ -18,7 +20,7 @@ export class Character {
     /** as a 24-bit sRGB color */
     readonly imageAccentColor: number | null;
     name: string = $state()!;
-    anchor: Point = $state()!; // in image [0, 1] uv coordinates
+    transform: AffineMat = $state.raw([1, 0, 0, 1, 0, 0]);
     measurements: Baseline[] = $state([]);
     referenceMeasurementId: string = $state()!;
     shoulderMeasurementId: string | null = $state(null);
@@ -43,8 +45,8 @@ export class Character {
             : this.baseline.targetLength / this.referenceImageLength
     ));
     readonly validShoulderY = $derived(normalizeShoulderY({
-        shoulderY: this.shoulderY,
-        groundY: this.anchor.y,
+        shoulderY: this.shoulderMeasurement?.points.at(-1)?.y,
+        groundY: 0,
     }));
     readonly shoulderAltitude = $derived.by(() => {
         const measurement = this.shoulderMeasurement;
@@ -58,6 +60,23 @@ export class Character {
         imageAspect(resolvedImageDimensions(this.image, this.imageDimensions)) ?? 1
     ));
     readonly viewportWidth = $derived.by(() => this.scaleFac * this.aspect);
+    readonly modelMat = $derived.by(() => {
+        const {viewportWidth: width, scaleFac: height} = this;
+        if (!isPositiveFinite(width) || !isPositiveFinite(height)) return null;
+
+        const [a, b, c, d, x, y] = this.transform;
+        const modelMat = mat4.create(
+            a, b, 0, 0,
+            c, d, 0, 0,
+            0, 0, 1, 0,
+            x, y, 0, 1,
+        );
+        const flipX = this.image?.flippedHorizontally ? -1 : 1;
+        // Convert top-down texture UVs to meters relative to the bottom center.
+        mat4.translate(modelMat, [-flipX * width * 0.5, height, 0], modelMat);
+        mat4.scale(modelMat, [flipX * width, -height, 1], modelMat);
+        return modelMat.every(Number.isFinite) ? modelMat : null;
+    });
 
     ownerIdentities: IdentitySummary[] = $state([]);
     sonaIdentities: IdentitySummary[] = $state([]);
@@ -70,8 +89,7 @@ export class Character {
         imageDimensions = image?.dimensions ?? null,
         imageAccentColor = null,
         name = "",
-        anchor,
-        shoulderY = null,
+        transform,
         baseline = new Baseline(),
         measurements,
         referenceMeasurementId = null,
@@ -87,8 +105,7 @@ export class Character {
         imageDimensions?: Dimensions | null,
         imageAccentColor?: number | null,
         name?: string,
-        anchor?: Point,
-        shoulderY?: number | null,
+        transform?: AffineMat | null,
         baseline?: Baseline,
         measurements?: Baseline[],
         referenceMeasurementId?: string | null,
@@ -104,7 +121,7 @@ export class Character {
         this.imageDimensions = imageDimensions;
         this.imageAccentColor = imageAccentColor;
         this.name = name;
-        this.anchor = anchor ?? {x: 0.5, y: 0};
+        this.transform = transform ?? this.transform;
         this.measurements = measurements === undefined || measurements.length === 0
             ? [baseline]
             : measurements;
@@ -123,10 +140,6 @@ export class Character {
         this.ownerIdentities = ownerIdentities;
         this.sonaIdentities = sonaIdentities;
         this.uploaded = uploaded;
-
-        if (this.shoulderMeasurementId === null && shoulderY !== null) {
-            this.shoulderY = shoulderY;
-        }
     }
 
     get baseline() {
@@ -139,42 +152,6 @@ export class Character {
         return this.measurements.find(measurement => (
             measurement.id === this.shoulderMeasurementId
         )) ?? null;
-    }
-
-    get shoulderY() {
-        const terminalPoint = this.shoulderMeasurement?.points.at(-1);
-
-        return normalizeShoulderY({
-            shoulderY: terminalPoint?.y,
-            groundY: this.anchor.y,
-        });
-    }
-
-    set shoulderY(shoulderY: number | null) {
-        const normalizedShoulderY = normalizeShoulderY({
-            shoulderY,
-            groundY: this.anchor.y,
-        });
-        if (normalizedShoulderY === null) {
-            this.shoulderMeasurementId = null;
-            return;
-        }
-
-        let measurement = this.shoulderMeasurement;
-        if (measurement === null) {
-            measurement = this.addMeasurement({
-                descriptor: "to shoulder",
-            });
-            this.shoulderMeasurementId = measurement.id;
-        }
-
-        measurement.points = [
-            {...this.anchor},
-            {
-                x: this.anchor.x,
-                y: normalizedShoulderY,
-            },
-        ];
     }
 
     measurementImageLength = (measurement: Baseline) => {
@@ -277,7 +254,7 @@ export class Character {
                 : {...this.imageDimensions},
             imageAccentColor: this.imageAccentColor,
             name: this.name,
-            anchor: {...this.anchor},
+            transform: this.transform,
             measurements: this.measurements.map(measurement => measurement.clone()),
             referenceMeasurementId: this.referenceMeasurementId,
             shoulderMeasurementId: this.shoulderMeasurementId,
@@ -296,7 +273,7 @@ export class Character {
             ? null
             : {...character.imageDimensions};
         this.name = character.name;
-        this.anchor = {...character.anchor};
+        this.transform = character.transform;
         this.measurements = character.measurements.map(measurement => measurement.clone());
         this.referenceMeasurementId = character.referenceMeasurementId;
         this.shoulderMeasurementId = character.shoulderMeasurementId;
@@ -305,14 +282,6 @@ export class Character {
         this.ownerIdentities = character.ownerIdentities.map(identity => ({...identity}));
         this.sonaIdentities = character.sonaIdentities.map(identity => ({...identity}));
         this.uploaded = character.uploaded;
-    }
-
-    get center() {
-        return this.anchor;
-    }
-
-    set center(center: Point) {
-        this.anchor = center;
     }
 }
 

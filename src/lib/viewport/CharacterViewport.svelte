@@ -26,7 +26,6 @@ $effect(() => {
     manager?.draw({
         camera,
         characters: displayCharacters,
-        positionsX: store.characterManager.positionsX,
         accentSilhouetteFac: store.accentSilhouetteFac,
     });
 });

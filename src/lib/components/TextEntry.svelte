@@ -6,12 +6,16 @@ let {
     onValueChange,
     placeholderText,
     readonly = false,
+    validate = () => true,
+    disabled = false,
     ariaLabel,
 }: {
     value: string,
     onValueChange: (value: string) => void,
     placeholderText: string,
     readonly?: boolean,
+    validate?: (value: string) => boolean,
+    disabled?: boolean,
     ariaLabel?: string,
 } = $props();
 </script>
@@ -20,6 +24,8 @@ let {
     {value}
     {onValueChange}
     {placeholderText}
+    {validate}
+    {disabled}
     multiline
 >
     {#snippet container({contents, valid})}

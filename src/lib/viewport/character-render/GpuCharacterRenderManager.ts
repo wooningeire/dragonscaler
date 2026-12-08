@@ -1,9 +1,5 @@
-import { mat4 } from "wgpu-matrix";
-import type { Dimensions } from "../../character/CharacterImage.svelte";
-import type { Point } from "../../character/measurement/Point";
-import type { Camera } from "../Camera.svelte";
 import renderCharacterDiffuseModuleSrc from "./render_character_diffuse.wgsl?raw";
-import type { GpuCharacterBindings } from "../character-textures/GpuCharacterTexturesManager";
+import type { GpuCharacterBindings } from "../character-textures/GpuCharacterBindings.svelte";
 
 export class GpuCharacterRenderManager {
     private readonly device: GPUDevice;
@@ -111,16 +107,12 @@ export class GpuCharacterRenderManager {
 
     draw({
         renderPassEncoder,
-        quad,
+        textureBindings,
     }: {
         renderPassEncoder: GPURenderPassEncoder,
-        quad: {
-            rect: Point & Dimensions,
-            textureBindings: GpuCharacterBindings,
-            flipX: boolean,
-        },
+        textureBindings: GpuCharacterBindings,
     }) {
-        renderPassEncoder.setBindGroup(1, quad.textureBindings.bindGroup);
+        renderPassEncoder.setBindGroup(1, textureBindings.bindGroup);
         renderPassEncoder.draw(6);
     }
 

@@ -1,9 +1,10 @@
 <script lang="ts">
-import { Character } from "#lib/character/Character.svelte";
+import type { Character } from "#lib/character/Character.svelte.ts";
+import { parseAffineMat } from "#lib/character/AffineMat.ts";
 import TextEntry from "#lib/components/TextEntry.svelte";
-import { CharacterImage } from "#lib/character/CharacterImage.svelte";
+import { CharacterImage } from "#lib/character/CharacterImage.svelte.ts";
 import Button from "#lib/components/Button.svelte";
-import { store } from "#lib/Store.svelte";
+import { store } from "#lib/Store.svelte.ts";
 import { untrack } from "svelte";
 import Separator from "#lib/components/Separator.svelte";
 import CharacterMeasurements from "./CharacterMeasurements.svelte";
@@ -16,6 +17,11 @@ let loading = $state(false);
 let saving = $state(false);
 let deleting = $state(false);
 let saveError: string | null = $state(null);
+let transformText = $state("");
+const transform = $derived(parseAffineMat(
+    transformText.split(",").map(value => value.trim() === "" ? NaN : Number(value)),
+));
+
 const loadFile = async () => {
     const character = characterBeingEdited;
     if (character === null) return;
@@ -53,10 +59,6 @@ const mirrorReferenceGeometry = (character: Character) => {
     const image = character.image;
     if (image === null) return;
 
-    character.anchor = {
-        ...character.anchor,
-        x: 1 - character.anchor.x,
-    };
     for (const measurement of character.measurements) {
         measurement.points = measurement.points.map(point => ({
             x: image.aspect - point.x,
@@ -76,7 +78,7 @@ const flipImage = () => {
 };
 
 const submit = async () => {
-    if (characterBeingEdited === null) return;
+    if (characterBeingEdited === null || transform === null) return;
 
     if (characterBeingEdited.image === null) return;
 
@@ -109,7 +111,10 @@ $effect(() => {
 
     void characterBeingEdited.id;
 
-    untrack(() => originalCharacter = characterBeingEdited.clone());
+    untrack(() => {
+        originalCharacter = characterBeingEdited.clone();
+        transformText = characterBeingEdited.transform.join(", ");
+    });
 });
 
 const cancel = () => {
@@ -153,6 +158,7 @@ const canSubmit = $derived(
     && Number.isFinite(characterBeingEdited.baseline.targetLength)
     && characterBeingEdited.baseline.targetLength > 0
     && characterBeingEdited.hasUsableReferenceSizing
+    && transform !== null
     && !loading
     && !saving
     && !deleting,

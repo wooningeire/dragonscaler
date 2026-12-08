@@ -1,6 +1,7 @@
 <script lang="ts">
 import "./index.scss";
 
+import CharacterEditMenu from "../lib/overlays/CharacterEditMenu.svelte";
 import ControlsDock from "../lib/overlays/ControlsDock.svelte";
 import CharacterViewport from "../lib/viewport/CharacterViewport.svelte";
 import { onMount } from "svelte";
@@ -28,5 +29,12 @@ main {
     place-items: stretch;
 
     background: radial-gradient(oklch(0.995 0.01 130), oklch(0.975 0.05 150));
+}
+
+character-editor {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    overflow: auto;
 }
 </style>

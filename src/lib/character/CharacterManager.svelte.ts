@@ -1,29 +1,6 @@
 import { Character } from "./Character.svelte";
 import type { IdentitySummary } from "./Identity";
 
-export const computeCharacterPositionsX = (
-    characters: Pick<Character, "viewportWidth">[],
-    spacingFac: number,
-) => {
-    const positions: number[] = [];
-    let currentRightEdgeX = 0;
-
-    for (const [
-        index,
-        character,
-    ] of characters.entries()) {
-        const characterWidth = character.viewportWidth;
-
-        if (index > 0) {
-            currentRightEdgeX += characterWidth * spacingFac;
-        }
-
-        positions.push(currentRightEdgeX - characterWidth);
-    }
-
-    return positions;
-};
-
 export const compareCharactersBySortingAltitude = (
     a: Character,
     b: Character,
@@ -33,21 +10,12 @@ export class CharacterManager {
     characters = $state<Character[]>([]);
     editingCharacter = $state<Character | null>(null);
 
-    // 0 spacing: aligned at right edge
-    // 1 spacing: one after another
-    spacingFac = $state(1/3);
-
     logPerspective = $state(false);
 
     displayCharacters = $derived.by(() => (
         this.characters.toSorted(compareCharactersBySortingAltitude)
     ));
 
-    positionsX = $derived.by(() => computeCharacterPositionsX(
-        this.displayCharacters,
-        this.spacingFac,
-    ));
-    
     addCharacter = (character: Character) => {
         this.characters.push(character);
     };

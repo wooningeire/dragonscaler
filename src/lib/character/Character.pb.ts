@@ -56,6 +56,7 @@ const defaultFormWriteData = (
         is_default: true,
         length_meters: character.baseline.targetLength,
         length_unit: character.baseline.measurementUnit,
+        transform: character.transform,
         reference_image_ids: [referenceImageId],
     };
 };
@@ -272,7 +273,6 @@ export class CharacterPersistence {
 
         const existingReferenceImageId = character.referenceImageIds[0];
         const referenceImageData = {
-            anchor_point: character.anchor,
             shoulder_y: character.validShoulderY,
             baseline_points: character.baseline.points,
             baseline_descriptor: character.baseline.descriptor,
