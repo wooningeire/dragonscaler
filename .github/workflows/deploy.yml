@@ -36,6 +36,7 @@ jobs:
             - name: Build
               env:
                 PUBLIC__POCKETBASE_URL: "https://pb.vaie.art"
+                PUBLIC__CHARACTER_IMAGE_CDN_URL: ${{ vars.PUBLIC__CHARACTER_IMAGE_CDN_URL }}
               run: |
                 pnpm install --frozen-lockfile
                 pnpm build

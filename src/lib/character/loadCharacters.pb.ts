@@ -4,10 +4,7 @@ import {
     type AccountRecord,
     type IdentityRecord,
 } from "#lib/pb/PocketBaseTypes.ts";
-import {
-    CHARACTER_IMAGE_THUMB_SIZE,
-    getPocketbaseFileUrl,
-} from "#lib/pb/pocketbase.ts";
+import { getCharacterImageThumbUrl, getPocketbaseFileUrl } from "#lib/pb/pocketbase.ts";
 import { isRecordId, loadOptionalRecords } from "#lib/pb/util.ts";
 import { Character } from "./Character.svelte.ts";
 import { CharacterImage, type Dimensions } from "./CharacterImage.svelte.ts";
@@ -268,13 +265,12 @@ export const loadCharacters = async (pb: PocketBase) => {
             };
 
         if (imageSource !== null) {
-            const characterImageUrl = getPocketbaseFileUrl({
-                ...imageSource,
-                thumb: CHARACTER_IMAGE_THUMB_SIZE,
-            });
+            const imageUrl = character.imageDimensions === null
+                ? getPocketbaseFileUrl(imageSource)
+                : getCharacterImageThumbUrl(imageSource);
 
             void CharacterImage.fromUrl(
-                characterImageUrl,
+                imageUrl,
                 imageSource.filename,
                 {
                     flippedHorizontally: referenceImage?.flipped_horizontally ?? false,

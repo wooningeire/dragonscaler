@@ -1,4 +1,4 @@
-import { PUBLIC__POCKETBASE_URL } from "$app/env/public";
+import { PUBLIC__CHARACTER_IMAGE_CDN_URL, PUBLIC__POCKETBASE_URL } from "$app/env/public";
 
 
 export type PocketBaseFileUrlInput = {
@@ -8,8 +8,6 @@ export type PocketBaseFileUrlInput = {
     thumb?: string | null,
 };
 
-
-export const CHARACTER_IMAGE_THUMB_SIZE = "0x1024";
 
 export const pocketbaseUrl = PUBLIC__POCKETBASE_URL.replace(/\/+$/, ""); // no trailing slashes
 
@@ -45,4 +43,10 @@ export const getPocketBaseFileUrlForBase = (
 export const getPocketbaseFileUrl = (input: PocketBaseFileUrlInput) => getPocketBaseFileUrlForBase(
     pocketbaseUrl,
     input,
+);
+
+
+export const getCharacterImageThumbUrl = (input: Omit<PocketBaseFileUrlInput, "thumb">) => getPocketBaseFileUrlForBase(
+    PUBLIC__CHARACTER_IMAGE_CDN_URL || pocketbaseUrl,
+    { ...input, thumb: "0x1024" },
 );
